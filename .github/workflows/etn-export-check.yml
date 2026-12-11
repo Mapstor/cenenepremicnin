@@ -1,0 +1,41 @@
+name: ETN export check
+
+# Weekly: compare the date of GURS's current ETN sales export (shown on the JGP download
+# page) with the export the site was built from (src/data/etn/meta.json). When GURS has a
+# newer export, open one issue so the data gets rebuilt.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: src/data/etn/meta.json
+          sparse-checkout-cone-mode: false
+      - name: Compare export dates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The JGP page lists ETN products under display group 127; product 403 is
+          # "Kupoprodajni posli za območje Slovenije po letih".
+          ts=$(curl -fsS https://ipi.eprostor.gov.si/jgp-service-api/display-views/groups/127/composite-products \
+            | jq -r '.[] | select(.compositeProductId == 403) | .compositeProductResultTimestamp')
+          gurs=$(date -u -d "@$((ts / 1000))" +%Y-%m-%d)
+          ours=$(jq -r .export_date src/data/etn/meta.json)
+          echo "GURS export: $gurs   site data: $ours"
+          if [[ "$gurs" > "$ours" ]]; then
+            title="New GURS ETN export $gurs (site data is $ours)"
+            if ! gh issue list --state open --search "$title in:title" --json number --jq '.[].number' | grep -q .; then
+              gh issue create --title "$title" --body "GURS published a newer ETN sales export ($gurs). Download all years from https://ipi.eprostor.gov.si/jgp/data and rebuild with scripts/etn/build_etn.py (see scripts/etn/README.md)."
+            fi
+          fi
