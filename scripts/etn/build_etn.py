@@ -34,7 +34,9 @@ TYPE = {"1": "hisa", "2": "stanovanje", "3": "parkirno", "4": "garaza", "5": "po
         "7": "poslovni", "8": "poslovni", "9": "poslovni", "10": "poslovni", "11": "poslovni",
         "12": "poslovni", "13": "kmetijski", "14": "pomozni", "15": "drugo"}
 PRIORITY = ["stanovanje", "hisa", "poslovni", "kmetijski", "garaza", "parkirno", "pomozni", "drugo"]
-LOWER = {"ulica", "cesta", "pot", "trg", "pod", "na", "ob", "v", "pri", "nad", "in", "za", "pred", "med", "s", "z", "do", "od", "na"}
+# Generic words stay lower case after the first word (Novo mesto, Nova vas, Lenart v Slovenskih goricah).
+LOWER = {"ulica", "cesta", "pot", "trg", "pod", "na", "ob", "v", "pri", "nad", "in", "za", "pred", "med", "s", "z",
+         "do", "od", "mesto", "vas", "goricah", "gorice", "naselje", "breg", "hrib", "dol", "polje"}
 
 
 def date(s):
