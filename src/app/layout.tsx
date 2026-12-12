@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
-import '@fontsource/overpass/400.css'
-import '@fontsource/overpass/600.css'
-import '@fontsource/overpass/800.css'
+import '@fontsource/schibsted-grotesk/400.css'
+import '@fontsource/schibsted-grotesk/700.css'
+import '@fontsource/schibsted-grotesk/800.css'
 import Script from 'next/script'
 import './globals.css'
 import SiteHeader from '@/components/site/SiteHeader'
@@ -44,7 +44,7 @@ export default function RootLayout({
       <head>
         <meta charSet="utf-8" />
       </head>
-      <body className="flex flex-col min-h-screen" style={{ fontFamily: "'Overpass', system-ui, sans-serif" }}>
+      <body className="flex flex-col min-h-screen" style={{ fontFamily: "'Schibsted Grotesk', system-ui, sans-serif" }}>
         {/* Google Analytics */}
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=G-Q5XBQGQZ43"

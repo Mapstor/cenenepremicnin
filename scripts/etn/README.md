@@ -45,3 +45,10 @@ year, newest first. One contract per record:
 | `parts`, `land` | building parts and land parcels in the contract |
 
 `src/data/etn/meta.json`: export date, counts per year and the GURS check.
+
+## Homepage dot map
+
+After `build_etn.py`, run `python3 scripts/etn/build_dots.py`. It writes `public/data/map/`:
+`base.svg` (borders), `index.json` (municipality and region zoom boxes) and `<year>-<layer>.json`
+(layers homes, land, business: counts per region and municipality, and the dots by month).
+Counts are every recorded sale; a sale with no coordinates is counted but not drawn (common before 2010).
