@@ -1,139 +1,65 @@
-import { Metadata } from 'next';
-import { Shield, Cookie, Eye, Server } from 'lucide-react';
+import type { Metadata } from 'next';
+import TextPage from '@/components/site/TextPage';
+import ConsentLink from '@/components/site/ConsentLink';
 
 export const metadata: Metadata = {
-  title: 'Politika zasebnosti | Cene Nepremičnin',
-  description:
-    'Informacije o varovanju zasebnosti in uporabi piškotkov na CeneNepremičnin.com.',
+  title: { absolute: 'Politika zasebnosti | Cene Nepremičnin' },
+  description: 'Katere podatke o obiskovalcih obdeluje stran Cene Nepremičnin, zakaj in kako lahko prekličete privolitev za piškotke.',
+  alternates: { canonical: '/zasebnost' },
 };
 
-export default function ZasebnostPage() {
+export default function Page() {
   return (
-    <div className="flex flex-col">
-      {/* Header */}
-      <section className="bg-gradient-to-b from-emerald-50 to-white py-12 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl text-center">
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900">Politika zasebnosti</h1>
-          <p className="text-lg text-gray-600 mt-4">Zadnja posodobitev: marec 2026</p>
-        </div>
-      </section>
+    <TextPage title="Politika zasebnosti" updated="13. 12. 2026">
+      <p>
+        Upravljavec strani cenenepremicnin.com je Moving Data Systems d.o.o., Smolnik 62, 2342 Ruše, Slovenija. Za vprašanja o
+        zasebnosti pišite na <a href="mailto:info@cenenepremicnin.com">info@cenenepremicnin.com</a>.
+      </p>
 
-      {/* Content */}
-      <section className="py-12 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl">
-          {/* Overview */}
-          <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-6 mb-8">
-            <div className="flex items-center gap-3 mb-3">
-              <Shield className="w-6 h-6 text-emerald-600" />
-              <h2 className="text-lg font-bold text-gray-900">Na kratko</h2>
-            </div>
-            <p className="text-gray-700">
-              Na CeneNepremičnin.com <strong>ne zbiramo osebnih podatkov</strong>. Uporabljamo
-              analitiko brez piškotkov (Plausible), ki spoštuje vašo zasebnost. Oglasi tretjih
-              strank lahko uporabljajo piškotke.
-            </p>
-          </div>
+      <h2>Na kratko</h2>
+      <ul>
+        <li>Za uporabo strani se ni treba prijaviti in ne zbiramo imen ali e-naslovov obiskovalcev.</li>
+        <li>Google Analytics se naloži šele, ko v pasici izberete »Sprejmi«. Če izberete »Zavrni«, analitika ne teče.</li>
+        <li>Na strani trenutno ni oglasov.</li>
+      </ul>
 
-          <div className="prose prose-gray max-w-none">
-            {/* Section 1 */}
-            <div className="mb-8">
-              <div className="flex items-center gap-2 mb-3">
-                <Eye className="w-5 h-5 text-gray-600" />
-                <h2 className="text-xl font-bold text-gray-900 m-0">1. Zbiranje podatkov</h2>
-              </div>
-              <p>
-                <strong>Ne zbiramo osebnih podatkov.</strong> Za uporabo strani ni potrebna
-                registracija ali prijava. Ne beležimo vašega IP naslova, lokacije ali
-                brskalne zgodovine.
-              </p>
-              <p>
-                Edini podatki, ki jih zbiramo, so agregirane statistike obiska (število
-                obiskov, najbolj obiskane strani), ki ne vsebujejo osebnih informacij.
-              </p>
-            </div>
+      <h2>Gostovanje</h2>
+      <p>
+        Stran gostuje pri podjetju Vercel Inc. Ob vsakem obisku strežnik prejme tehnične podatke, ki jih pošlje vsak brskalnik
+        (IP-naslov, vrsta brskalnika, zahtevana stran, čas). Vercel jih uporablja za delovanje in zaščito strani.
+      </p>
 
-            {/* Section 2 */}
-            <div className="mb-8">
-              <div className="flex items-center gap-2 mb-3">
-                <Cookie className="w-5 h-5 text-gray-600" />
-                <h2 className="text-xl font-bold text-gray-900 m-0">2. Piškotki</h2>
-              </div>
-              <h3 className="text-lg font-semibold mt-4 mb-2">Naši piškotki</h3>
-              <p>
-                Za analitiko uporabljamo <strong>Plausible Analytics</strong>, ki deluje brez
-                piškotkov in je popolnoma skladen z GDPR. Ne sledi posameznikom in ne zbira
-                osebnih podatkov.
-              </p>
+      <h2>Analitika in piškotki</h2>
+      <p>
+        Za štetje obiskov uporabljamo Google Analytics 4 (Google Ireland Limited). Naloži se samo, če v pasici privolite. Takrat
+        Google v vašem brskalniku nastavi piškotke <code>_ga</code> in <code>_ga_…</code> ter zbira podatke o obisku, kot so
+        ogledane strani, vrsta naprave in približna lokacija. Google lahko podatke obdeluje tudi v ZDA. Podatkov ne uporabljamo
+        za oglaševanje.
+      </p>
+      <p>
+        Vašo izbiro (sprejmi ali zavrni) shranimo v vašem brskalniku, ne na našem strežniku. Privolitev lahko kadar koli
+        prekličete: <ConsentLink />.
+      </p>
 
-              <h3 className="text-lg font-semibold mt-4 mb-2">Piškotki tretjih strank</h3>
-              <p>
-                Na strani prikazujemo oglase prek omrežja <strong>Raptive</strong> (prej
-                AdThrive). Raptive lahko uporablja piškotke za prikazovanje prilagojenih
-                oglasov. Več informacij o Raptive politiki zasebnosti najdete na:
-              </p>
-              <p>
-                <a
-                  href="https://raptive.com/privacy-policy/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-emerald-600 hover:underline"
-                >
-                  https://raptive.com/privacy-policy/
-                </a>
-              </p>
-            </div>
+      <h2>E-pošta</h2>
+      <p>
+        Če nam pišete, vaše sporočilo in e-naslov uporabimo samo za odgovor. Pošta za naslov info@cenenepremicnin.com gre prek
+        storitve za posredovanje pošte pri ponudniku domene.
+      </p>
 
-            {/* Section 3 */}
-            <div className="mb-8">
-              <div className="flex items-center gap-2 mb-3">
-                <Server className="w-5 h-5 text-gray-600" />
-                <h2 className="text-xl font-bold text-gray-900 m-0">3. Hramba podatkov</h2>
-              </div>
-              <p>
-                Ker ne zbiramo osebnih podatkov, jih tudi ne hranimo. Agregirane statistike
-                obiska hranimo za obdobje 24 mesecev.
-              </p>
-            </div>
+      <h2>Podatki o prodajah na strani</h2>
+      <p>
+        Prodaje, ki jih kažemo, so javni podatki Evidence trga nepremičnin Geodetske uprave RS. Vsebujejo naslove in lastnosti
+        prodanih nepremičnin ter cene, ne pa imen kupcev ali prodajalcev.
+      </p>
 
-            {/* Section 4 */}
-            <div className="mb-8">
-              <h2 className="text-xl font-bold text-gray-900">4. Vaše pravice</h2>
-              <p>
-                V skladu z GDPR imate pravico do dostopa, popravka in izbrisa svojih osebnih
-                podatkov. Ker ne zbiramo osebnih podatkov, teh pravic ni mogoče uveljavljati
-                na naši strani.
-              </p>
-              <p>
-                Za uveljavljanje pravic glede piškotkov tretjih strank (Raptive) se obrnite
-                neposredno nanje.
-              </p>
-            </div>
-
-            {/* Section 5 */}
-            <div className="mb-8">
-              <h2 className="text-xl font-bold text-gray-900">5. Kontakt</h2>
-              <p>
-                Za vprašanja o zasebnosti nas kontaktirajte na:{' '}
-                <a
-                  href="mailto:info@cenenepremicnin.com"
-                  className="text-emerald-600 hover:underline"
-                >
-                  info@cenenepremicnin.com
-                </a>
-              </p>
-            </div>
-
-            {/* Section 6 */}
-            <div>
-              <h2 className="text-xl font-bold text-gray-900">6. Spremembe</h2>
-              <p>
-                To politiko zasebnosti lahko občasno posodobimo. Vsaka sprememba bo objavljena
-                na tej strani z novim datumom posodobitve.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
+      <h2>Vaše pravice</h2>
+      <p>
+        Imate pravico do dostopa do svojih podatkov, popravka, izbrisa, omejitve obdelave, ugovora in prenosljivosti. Pišite na
+        info@cenenepremicnin.com. Pritožbo lahko vložite pri Informacijskem pooblaščencu RS (
+        <a href="https://www.ip-rs.si/" rel="noopener">www.ip-rs.si</a>).
+      </p>
+      <p>Če bomo kdaj dodali oglase ali drugo analitiko, bomo to stran posodobili, preden začnejo delovati.</p>
+    </TextPage>
   );
 }

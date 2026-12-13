@@ -1,5 +1,10 @@
 # CLAUDE.md – CeneNepremičnin.com
 
+> **Dec 2026 redesign (branch `redesign-b`):** look G "Vse pike" (see DESIGN.md). Leaflet, Recharts,
+> rankings, /prodaje, /lokacija and the old aggregate pipeline are gone; the structure below is partly
+> historical. Current pages: `/`, `/regije/[slug]` (12), `/statistika/[slug]` (212 municipalities),
+> info pages. Data: `scripts/etn/` → `src/data/etn/` and `public/data/map/`.
+
 ## Project Overview
 
 Interactive web application visualizing Slovenia's real estate market. Single-page map-first experience with heatmaps, transaction feeds, time-series animations, and local price analysis. Rankings, leaderboards, and article-style content pages for SEO.
@@ -683,15 +688,9 @@ NEXT_PUBLIC_RAPTIVE_SITE_ID=xxx
 # Development
 npm run dev
 
-# Process data (run manually when new ETN data arrives)
-npx tsx scripts/parse-etn.ts
-npx tsx scripts/parse-etn-zemljisca.ts
-npx tsx scripts/aggregate.ts
-npx tsx scripts/build-heatmap.ts
-npx tsx scripts/build-rankings.ts
-npx tsx scripts/build-novogradnje.ts
-npx tsx scripts/parse-sistat.ts
-npx tsx scripts/parse-eurostat.ts
+# Process data (run manually when GURS publishes a new ETN export; see scripts/etn/README.md)
+python3 scripts/etn/build_etn.py raw src/data/etn scripts/build-regions.ts
+python3 scripts/etn/build_dots.py
 
 # Build for production
 npm run build

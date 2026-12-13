@@ -3,7 +3,7 @@
 
 Input:  src/data/etn/sales-<year>.json.gz   (from build_etn.py)
         src/data/geo/slovenia.json          (from build_geo.py: projection, municipal borders, outline)
-        public/data/heatmap-obcine.geojson  (municipal boundaries, for zoom boxes)
+        src/data/geo/obcine-boundaries.geojson  (municipal boundaries, for zoom boxes)
         scripts/build-regions.ts            (municipality -> statistical region)
 Output: public/data/map/base.svg            borders and outline, referenced by <use>
         public/data/map/index.json          municipalities and regions with zoom boxes
@@ -75,6 +75,22 @@ def ring_points(geom):
             yield x / 10, y / 10
 
 
+def outline_path(geom):
+    """Outer rings as an SVG path in map units; points closer than 0.6 units (about 150 m) dropped."""
+    polys = geom['coordinates'] if geom['type'] == 'MultiPolygon' else [geom['coordinates']]
+    out = []
+    for poly in polys:
+        pts, last = [], None
+        for lon, lat in poly[0]:
+            q = xy10(lat, lon)
+            if last is None or abs(q[0] - last[0]) + abs(q[1] - last[1]) >= 6:
+                pts.append(q)
+                last = q
+        if len(pts) > 2:
+            out.append('M' + 'L'.join(f'{num(x)} {num(y)}' for x, y in pts) + 'Z')
+    return ''.join(out)
+
+
 def title(name):
     small = {'pri', 'na', 'v', 'ob', 'pod', 'nad', 'in', 'pri'}
     words = re.split(r'(\s+|-)', name.lower())
@@ -96,14 +112,18 @@ def main():
             if s['ob']:
                 names.setdefault(s['ob'].upper(), s['ob'])
 
-    gj = json.load(open(os.path.join(ROOT, 'public/data/heatmap-obcine.geojson'), encoding='utf-8'))
-    obcine, region_pts = [], {}
+    gj = json.load(open(os.path.join(ROOT, 'src/data/geo/obcine-boundaries.geojson'), encoding='utf-8'))
+    obcine, region_pts, outlines = [], {}, {}
     for feat in gj['features']:
         up = feat['properties']['NAZIV'].upper()
         r = reg.get(up) or reg.get(up.replace(' - ', '-'))
         pts = list(ring_points(feat['geometry']))
-        obcine.append({'n': names.get(up, title(up)), 'r': r, 'b': bbox(pts)})
+        name = names.get(up, title(up))
+        obcine.append({'n': name, 'r': r, 'b': bbox(pts)})
         region_pts.setdefault(r, []).extend(pts)
+        outlines[name] = outline_path(feat['geometry'])
+    json.dump(outlines, open(os.path.join(ROOT, 'src/data/geo/obcine-paths.json'), 'w', encoding='utf-8'),
+              ensure_ascii=False, separators=(',', ':'))
     obcine.sort(key=lambda o: o['n'])
     index = {
         'years': sorted(years),

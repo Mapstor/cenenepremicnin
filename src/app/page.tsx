@@ -3,6 +3,7 @@ import s from './home.module.css';
 import { dateShort, describe, eur, placeName } from '@/lib/etn';
 import { getHomeData } from '@/lib/home';
 import { MapHero, RegionList, SalesMapProvider, YearBars } from '@/components/home/SalesMap';
+import { grp } from '@/lib/fmt';
 
 export const dynamic = 'force-static';
 
@@ -21,7 +22,10 @@ export default function HomePage() {
   return (
     <div className={s.page}>
       <SalesMapProvider initial={d.initial} years={d.years} yearTotals={d.yearTotals} newestContract={d.newestContract}>
-        <MapHero totalSales={d.totalSales} exportDate={d.exportDate} />
+        <MapHero
+          title="Vse prodaje nepremičnin v Sloveniji od leta 2007"
+          meta={<><b>{grp(d.totalSales)}</b> vpisanih prodaj · podatki GURS z dne {exportDate}</>}
+        />
         <RegionList />
         <section className={`${s.wrap} ${s.sec} ${s.two}`}>
           <YearBars />

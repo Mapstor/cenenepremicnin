@@ -1,251 +1,46 @@
+// Share image, look G. Numbers come from the current GURS export.
+import fs from 'fs';
+import path from 'path';
 import { ImageResponse } from 'next/og';
+import meta from '@/data/etn/meta.json';
 
-export const runtime = 'edge';
-export const alt = 'Cene Nepremičnin - Interaktivni zemljevid cen nepremičnin v Sloveniji';
-export const size = {
-  width: 1200,
-  height: 630,
-};
+export const alt = 'Cene Nepremičnin: zemljevid vseh prodaj nepremičnin v Sloveniji od leta 2007';
+export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-export default async function Image() {
+const grp = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const date = (iso: string) => iso.split('-').reverse().map((x) => String(Number(x))).join('.\u00a0');
+
+// A fixed scatter of dots, apartments blue and houses orange.
+const DOTS = Array.from({ length: 140 }, (_, i) => {
+  const a = (i * 137.508 * Math.PI) / 180, r = 14 * Math.sqrt(i);
+  return { x: 900 + r * Math.cos(a) * 1.6, y: 315 + r * Math.sin(a), c: i % 3 ? '#203a8f' : '#e0502a' };
+});
+
+const FONT_DIR = path.join(process.cwd(), 'node_modules/@fontsource/schibsted-grotesk/files');
+const font = (sub: string, w: 400 | 800) => ({
+  name: sub === 'latin' ? 'SG' : 'SGX', weight: w, style: 'normal' as const,
+  data: fs.readFileSync(path.join(FONT_DIR, `schibsted-grotesk-${sub}-${w}-normal.woff`)),
+});
+
+export default function Image() {
   return new ImageResponse(
     (
-      <div
-        style={{
-          height: '100%',
-          width: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: '#ffffff',
-          position: 'relative',
-        }}
-      >
-        {/* Top gradient bar */}
-        <div
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: '8px',
-            background: 'linear-gradient(90deg, #059669 0%, #10b981 100%)',
-          }}
-        />
-
-        {/* Main content */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'center',
-            alignItems: 'flex-start',
-            padding: '60px 80px',
-            height: '100%',
-          }}
-        >
-          {/* Logo / Brand */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              marginBottom: '40px',
-            }}
-          >
-            <div
-              style={{
-                width: '56px',
-                height: '56px',
-                borderRadius: '14px',
-                backgroundColor: '#059669',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginRight: '20px',
-              }}
-            >
-              <svg
-                width="32"
-                height="32"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="white"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-                <polyline points="9 22 9 12 15 12 15 22" />
-              </svg>
-            </div>
-            <span
-              style={{
-                fontSize: '28px',
-                fontWeight: 600,
-                color: '#374151',
-              }}
-            >
-              CeneNepremičnin.com
-            </span>
+      <div style={{ width: '100%', height: '100%', display: 'flex', background: '#eef0f3', position: 'relative', fontFamily: 'SG, SGX' }}>
+        {DOTS.map((d, i) => (
+          <div key={i} style={{ position: 'absolute', left: d.x, top: d.y, width: 9, height: 9, borderRadius: 9, background: d.c }} />
+        ))}
+        <div style={{ display: 'flex', flexDirection: 'column', margin: 56, padding: '44px 48px', width: 620, background: '#fff', border: '2px solid #d3d8e0' }}>
+          <div style={{ fontSize: 30, fontWeight: 800, color: '#1b2130' }}>Cene Nepremičnin</div>
+          <div style={{ fontSize: 58, fontWeight: 800, lineHeight: 1.05, color: '#1b2130', marginTop: 24 }}>
+            Vse prodaje nepremičnin v Sloveniji od leta 2007
           </div>
-
-          {/* Title */}
-          <h1
-            style={{
-              fontSize: '64px',
-              fontWeight: 700,
-              color: '#111827',
-              lineHeight: 1.1,
-              marginBottom: '24px',
-            }}
-          >
-            Cene Nepremičnin
-          </h1>
-
-          {/* Subtitle */}
-          <p
-            style={{
-              fontSize: '32px',
-              color: '#6b7280',
-              lineHeight: 1.3,
-              maxWidth: '700px',
-              marginBottom: '48px',
-            }}
-          >
-            Interaktivni zemljevid cen nepremičnin v Sloveniji
-          </p>
-
-          {/* Stats row */}
-          <div
-            style={{
-              display: 'flex',
-              gap: '48px',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '44px',
-                  fontWeight: 700,
-                  color: '#059669',
-                }}
-              >
-                300.000+
-              </span>
-              <span
-                style={{
-                  fontSize: '20px',
-                  color: '#6b7280',
-                }}
-              >
-                transakcij
-              </span>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '44px',
-                  fontWeight: 700,
-                  color: '#059669',
-                }}
-              >
-                212
-              </span>
-              <span
-                style={{
-                  fontSize: '20px',
-                  color: '#6b7280',
-                }}
-              >
-                občin
-              </span>
-            </div>
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-              }}
-            >
-              <span
-                style={{
-                  fontSize: '44px',
-                  fontWeight: 700,
-                  color: '#059669',
-                }}
-              >
-                2007–2025
-              </span>
-              <span
-                style={{
-                  fontSize: '20px',
-                  color: '#6b7280',
-                }}
-              >
-                obdobje
-              </span>
-            </div>
+          <div style={{ fontSize: 28, color: '#4a5263', marginTop: 28 }}>
+            {`${grp(meta.sales)} prodaj · podatki GURS z dne ${date(meta.export_date)}`}
           </div>
         </div>
-
-        {/* Bottom info bar */}
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '0',
-            left: '0',
-            right: '0',
-            padding: '24px 80px',
-            backgroundColor: '#f9fafb',
-            borderTop: '1px solid #e5e7eb',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '20px',
-              color: '#6b7280',
-            }}
-          >
-            Uradni podatki GURS • Brezplačno • Ažurno
-          </span>
-          <span
-            style={{
-              fontSize: '20px',
-              color: '#9ca3af',
-            }}
-          >
-            cenenepremicnin.com
-          </span>
-        </div>
-
-        {/* Decorative Slovenia shape hint */}
-        <div
-          style={{
-            position: 'absolute',
-            top: '100px',
-            right: '60px',
-            width: '280px',
-            height: '280px',
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, #10b98122 0%, #05966911 100%)',
-          }}
-        />
       </div>
     ),
-    {
-      ...size,
-    }
+    { ...size, fonts: [font('latin', 400), font('latin-ext', 400), font('latin', 800), font('latin-ext', 800)] },
   );
 }

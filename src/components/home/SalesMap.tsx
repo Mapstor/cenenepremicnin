@@ -7,12 +7,13 @@ import {
 } from 'react';
 import type { Layer, LayerSummary } from '@/lib/home';
 import s from '@/app/home.module.css';
+import { NB, grp, regionSlug, shortDate } from '@/lib/fmt';
 
 interface LayerFile extends LayerSummary {
   dots: Record<string, string[]>;
 }
-type Box = [number, number, number, number];
-interface Focus {
+export type Box = [number, number, number, number];
+export interface Focus {
   kind: 'reg' | 'ob';
   name: string;
   region?: string;
@@ -33,11 +34,8 @@ const LAYER_INFO: Record<Layer, { button: string; noun: string; kinds: [string, 
 };
 const VB0: Box = [-330, -10, 1350, 690]; // server render, before the fit below
 const SLO: Box = [-6, 0, 1006, 663]; // whole country in map units
-const NB = ' ';
 
-export const grp = (n: number) => new Intl.NumberFormat('sl-SI', { useGrouping: 'always' } as Intl.NumberFormatOptions).format(n);
 const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const shortDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return `${d}.${NB}${m}.${NB}${y}`; };
 
 interface Ctx {
   year: number;
@@ -67,13 +65,14 @@ export function SalesMapProvider(props: {
   years: number[];
   yearTotals: Record<Layer, Record<number, number>>;
   newestContract: string;
+  initialFocus?: Focus | null;
   children: ReactNode;
 }) {
   const [year, setYear] = useState(props.initial.y);
   const [layer, setLayer] = useState<Layer>(props.initial.layer);
   const [file, setFile] = useState<LayerFile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [focus, setFocus] = useState<Focus | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(props.initialFocus ?? null);
   const [index, setIndex] = useState<MapIndex | null>(null);
   const cache = useRef(new Map<string, LayerFile>());
 
@@ -108,18 +107,30 @@ export function SalesMapProvider(props: {
   return <MapCtx.Provider value={value}>{props.children}</MapCtx.Provider>;
 }
 
+
+/** viewBox that fits a box into the map area between `left` and `right` (pixels of the svg). */
+function fitBox(box: Box, w: number, h: number, left: number, right: number, fill: number): Box {
+  const free = right - left;
+  const [x0, y0, x1, y1] = box;
+  const u = Math.max((x1 - x0) / (free * fill), (y1 - y0) / (h * fill));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return [cx - (left + free / 2) * u, cy - (h / 2) * u, w * u, h * u];
+}
+// Server render assumes the desktop layout (1280 wide, side column 24 + 340 + 12 px).
+const serverView = (f: Focus | null): Box => (f ? fitBox(f.box, 1280, 654, 376, 1280, 0.8) : VB0);
+
 function yearLabel(y: number, newest: string) {
   return y === Number(newest.slice(0, 4)) ? `${y} (do ${shortDate(newest).replace(`${NB}${y}`, '')})` : String(y);
 }
 
 /** The map with its panel (heading, search, layer and year controls) and legend. */
-export function MapHero(props: { totalSales: number; exportDate: string }) {
+export function MapHero(props: { title: string; meta: ReactNode; highlight?: string }) {
   const m = useMap();
   const info = LAYER_INFO[m.layer];
   const svgRef = useRef<SVGSVGElement>(null);
   const heroRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const [vb, setVb] = useState<Box>(VB0);
+  const [vb, setVb] = useState<Box>(() => serverView(m.focus));
   const [narrow, setNarrow] = useState(false);
   const [query, setQuery] = useState('');
   const [miss, setMiss] = useState('');
@@ -152,13 +163,8 @@ export function MapHero(props: { totalSales: number; exportDate: string }) {
     const overlaps = p.bottom > r.top + 4 && p.top < r.bottom - 4;
     const left = Math.max(h.left - r.left, overlaps ? p.right + 12 - r.left : 0);
     const right = Math.min(h.right, r.right) - r.left;
-    const free = right - left;
-    const [x0, y0, x1, y1] = m.focus ? m.focus.box : SLO;
-    const fill = m.focus ? 0.8 : 0.97;
-    const u = Math.max((x1 - x0) / (free * fill), (y1 - y0) / (r.height * fill));
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-    const target: Box = [cx - (left + free / 2) * u, cy - (r.height / 2) * u, r.width * u, r.height * u];
-    if (!m.focus) countryW.current = target[2];
+    const target = fitBox(m.focus ? m.focus.box : SLO, r.width, r.height, left, right, m.focus ? 0.8 : 0.97);
+    countryW.current = fitBox(SLO, r.width, r.height, left, right, 0.97)[2];
     const glide = !first.current && lastFocus.current !== m.focus
       && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     first.current = false;
@@ -229,13 +235,16 @@ export function MapHero(props: { totalSales: number; exportDate: string }) {
               )),
             )
           : null}
+        {props.highlight ? (
+          <path d={props.highlight} fill="none" stroke="#1b2130" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        ) : null}
       </svg>
 
       <div className={s.side} ref={panelRef}>
       <div className={s.panel}>
-        <h1 className={s.h1}>Vse prodaje nepremičnin v Sloveniji od leta 2007</h1>
+        <h1 className={s.h1}>{props.title}</h1>
         <p className={s.meta}>
-          <b>{grp(props.totalSales)}</b> vpisanih prodaj · podatki GURS z dne {shortDate(props.exportDate)}
+          {props.meta}
         </p>
         <form className={s.search} role="search" onSubmit={onSearch}>
           <label htmlFor={`${listId}-q`} className={s.sr}>Poišči občino ali regijo</label>
@@ -282,11 +291,11 @@ export function MapHero(props: { totalSales: number; exportDate: string }) {
       <div className={s.legend}>
         <p className={s.keys}>
           {shownInfo.kinds.map(([kind, color, label]) => (
-            <span key={kind}><i style={{ background: color }} />{label}{shownInfo.kinds.length > 1 ? `: ${grp(m.data.types[kind] ?? 0)}` : ''}</span>
+            <span key={kind}><i style={{ background: color }} />{label}{shownInfo.kinds.length > 1 && !m.focus ? `: ${grp(m.data.types[kind] ?? 0)}` : ''}</span>
           ))}
         </p>
         <p>
-          Leto {m.data.y}, {shownInfo.noun}, vpisane prodaje: <b>{grp(m.data.n)}</b>. Vsaka pika je ena prodaja.
+          Leto {m.data.y}, {shownInfo.noun}, vse vpisane prodaje v Sloveniji: <b>{grp(m.data.n)}</b>. Vsaka pika je ena prodaja; prodaje v isti stavbi ležijo ena na drugi.
           {missing > 0 ? ` Brez lokacije v podatkih GURS in zato ni na zemljevidu: ${grp(missing)}.` : ''}
           {current ? ` Leto še ni končano; zadnja pogodba v podatkih je z dne ${shortDate(m.newestContract)}.` : ''}
         </p>
@@ -305,25 +314,16 @@ export function RegionList() {
   return (
     <section id="regije" className={`${s.wrap} ${s.sec}`}>
       <h2 className={s.h2}>Prodaje po regijah v letu {m.data.y}</h2>
-      <p className={s.lead}>Vse vpisane prodaje ({info.noun}) v 12 statističnih regijah. Klik na regijo jo pokaže na zemljevidu.</p>
+      <p className={s.lead}>Vse vpisane prodaje ({info.noun}) v 12 statističnih regijah. Vsaka regija ima svojo stran z zemljevidom in prodajami po občinah.</p>
       <div className={s.regs}>
         {REGION_ORDER.map((r) => {
           const n = m.data.reg[r] ?? 0;
           return (
-            <button
-              key={r}
-              type="button"
-              className={s.reg}
-              aria-current={m.focus?.name === r ? 'true' : undefined}
-              onClick={() => {
-                if (m.index) m.setFocus({ kind: 'reg', name: r, box: m.index.regions[r] });
-                m.showOnMap();
-              }}
-            >
+            <a key={r} href={`/regije/${regionSlug(r)}`} className={s.reg}>
               <span className={s.rname}>{r}</span>
               <span className={s.rbar}><i style={{ width: `${(n / max) * 100}%` }} /></span>
               <span className={s.rnum}>{grp(n)}</span>
-            </button>
+            </a>
           );
         })}
       </div>
@@ -332,7 +332,7 @@ export function RegionList() {
 }
 
 /** Sales per contract year for the selected layer; a click shows that year on the map. */
-export function YearBars() {
+export function YearBars(props: { title?: string }) {
   const m = useMap();
   const info = LAYER_INFO[m.layer];
   const totals = m.yearTotals[m.layer];
@@ -341,7 +341,7 @@ export function YearBars() {
   const bars = useMemo(() => m.years.map((y) => ({ y, n: totals[y] })), [m.years, totals]);
   return (
     <div id="leta">
-      <h2 className={s.h2}>Prodaje po letih</h2>
+      <h2 className={s.h2}>{props.title ?? 'Prodaje po letih'}</h2>
       <p className={s.lead}>Vse vpisane prodaje ({info.noun}) po letu pogodbe. Leto {newest} še ni končano. Klik na leto ga pokaže na zemljevidu.</p>
       <div className={s.years} role="group" aria-label="Leta">
         {bars.map(({ y, n }) => (

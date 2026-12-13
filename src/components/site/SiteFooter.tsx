@@ -1,4 +1,6 @@
-// Site footer, look B. Names the source and the real operator (trust frame, Raptive standard).
+import ConsentLink from './ConsentLink';
+
+// Site footer, look G. Names the source and the real operator (trust frame, Raptive standard).
 export default function SiteFooter() {
   const year = new Date().getFullYear();
   return (
@@ -18,6 +20,7 @@ export default function SiteFooter() {
           <a href="/kontakt">Kontakt</a>
           <a href="/zasebnost">Zasebnost</a>
           <a href="/pogoji-uporabe">Pogoji uporabe</a>
+          <ConsentLink />
         </p>
       </div>
     </footer>

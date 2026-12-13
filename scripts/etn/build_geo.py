@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the homepage map geometry (municipalities, 12 statistical regions) as SVG paths.
 
-Input:  public/data/heatmap-obcine.geojson (GURS municipal boundaries, WGS84)
+Input:  src/data/geo/obcine-boundaries.geojson (GURS municipal boundaries, WGS84)
         scripts/build-regions.ts (municipality -> statistical region)
 Output: src/data/geo/slovenia.json
   width/height: SVG viewBox size
@@ -30,7 +30,7 @@ def regions_map():
 
 def main(out_path):
     reg = regions_map()
-    gj = json.load(open(os.path.join(ROOT, "public/data/heatmap-obcine.geojson"), encoding="utf-8"))
+    gj = json.load(open(os.path.join(ROOT, "src/data/geo/obcine-boundaries.geojson"), encoding="utf-8"))
     missing = []
     for f in gj["features"]:
         name = f["properties"]["NAZIV"].upper()

@@ -60,6 +60,7 @@ export interface EtnMeta {
   market_sales: number;
   newest_contract: string;
   by_year: Record<string, { all: number; market: number }>;
+  gurs_check?: Record<string, { apartments: number; gurs_apartments: number; houses: number; gurs_houses: number }>;
 }
 
 const DIR = path.join(process.cwd(), 'src', 'data', 'etn');
