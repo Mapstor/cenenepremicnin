@@ -1,1 +1,4 @@
-{ "export": "2026-11-21", "note": "GURS ETN export the site should show. The daily GitHub Action etn-refresh updates it; scripts/data/prepare.sh builds that export before next build." }
+{
+  "export": "2026-11-22",
+  "note": "GURS ETN export the site should show. The daily GitHub Action etn-refresh updates it; scripts/data/prepare.sh builds that export before next build."
+}
