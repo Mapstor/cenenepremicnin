@@ -2,79 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Leaflet base styles */
-@import 'leaflet/dist/leaflet.css';
-
-/* Ensure Leaflet popups appear above map controls (z-1000) and sticky header (z-50) */
-.leaflet-pane.leaflet-popup-pane {
-  z-index: 1100 !important;
-}
-
-.leaflet-popup {
-  z-index: 1100 !important;
-}
-
-/* Custom Leaflet popup styles */
-.leaflet-popup-content-wrapper {
-  border-radius: 12px !important;
-  padding: 0 !important;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15) !important;
-  border: 1px solid #e5e7eb !important;
-}
-
-.leaflet-popup-content {
-  margin: 12px !important;
-  line-height: 1.4 !important;
-}
-
-.leaflet-popup-close-button {
-  color: #6b7280 !important;
-  font-size: 20px !important;
-  top: 8px !important;
-  right: 8px !important;
-  width: 24px !important;
-  height: 24px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-}
-
-.leaflet-popup-close-button:hover {
-  color: #111827 !important;
-}
-
-.leaflet-popup-tip {
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1) !important;
-}
-
-/* Custom popup specific overrides */
-.custom-popup .leaflet-popup-content-wrapper {
-  overflow: hidden;
-}
-
-.custom-popup .leaflet-popup-content {
-  max-height: 450px;
-  overflow-y: auto;
-}
-
-/* Mobile touch improvements */
-.leaflet-container {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Ensure GeoJSON polygons are clickable on mobile */
-.leaflet-interactive {
-  cursor: pointer;
-  pointer-events: auto !important;
-}
-
-/* Prevent touch delay on iOS */
-.leaflet-pane svg path {
-  -webkit-tap-highlight-color: transparent;
-  cursor: pointer;
-}
-
 /* Sales map popups (MapLibre). */
 .cn-pop { font-family: inherit; font-size: 14px; line-height: 1.4; color: #1b2130; max-height: 300px; overflow: auto; }
 .cn-pop p { margin: 0 0 6px; }
@@ -86,7 +13,14 @@
 .maplibregl-popup-content { border-radius: 0; border: 1px solid #d3d8e0; padding: 12px 28px 10px 14px; box-shadow: 0 6px 20px rgba(27,33,48,.15); }
 .maplibregl-popup-close-button { font-size: 20px; width: 28px; height: 28px; }
 .maplibregl-ctrl-group button { width: 36px; height: 36px; }
-.cn-nav a { color: #fff; text-decoration: none; }
+.cn-nav { display: flex; gap: 6px 22px; font-size: 16px; font-weight: 700; overflow-x: auto; scrollbar-width: none; }
+.cn-nav a { color: #fff; text-decoration: none; white-space: nowrap; padding: 4px 0; }
+@media (max-width: 520px) {
+  .cn-nav { gap: 18px; font-size: 15px; width: 100%; }
+  .cn-nav .cn-nav-map { display: none; }
+}
 .cn-nav a:hover { text-decoration: underline; text-decoration-color: #ffb199; text-underline-offset: 4px; }
 .cn-pop-h2 { display: block; margin-top: 2px; font-size: 13px; font-weight: 800; color: #c43d18; }
 .cn-pop a b { color: #203a8f; }
+/* Keyboard focus, visible on every control (design pass 14 Dec 2026). */
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, [role='option']:focus-visible { outline: 3px solid #e0502a; outline-offset: 2px; }

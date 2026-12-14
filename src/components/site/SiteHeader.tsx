@@ -18,10 +18,11 @@ export default function SiteHeader() {
           </svg>
           Cene Nepremičnin
         </a>
-        <nav aria-label="Glavni meni" className="cn-nav" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 22px', fontSize: 16, fontWeight: 700 }}>
-          <a href="/#zemljevid">Zemljevid</a>
+        <nav aria-label="Glavni meni" className="cn-nav">
+          <a href="/#zemljevid" className="cn-nav-map">Zemljevid</a>
           <a href="/#regije">Regije</a>
-          <a href="/#leta">Po letih</a>
+          <a href="/statistika">Statistika</a>
+          <a href="/lestvice">Lestvice</a>
           <a href="/o-podatkih">O podatkih</a>
         </nav>
       </div>

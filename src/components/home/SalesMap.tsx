@@ -11,7 +11,7 @@ import type { Map as MlMap, GeoJSONSource, MapMouseEvent, Popup as MlPopup } fro
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Layer, LayerSummary } from '@/lib/home';
 import s from '@/app/home.module.css';
-import { NB, grp, obcinaSlug, shortDate } from '@/lib/fmt';
+import { NB, grp, obcinaSlug, plural, shortDate } from '@/lib/fmt';
 
 type Pt = [number, number, number, number, number, number, number, number]; // lon, lat, id, kind, MMDD, price, market, earlier sales of the property
 interface LayerFile extends LayerSummary {
@@ -30,6 +30,13 @@ interface MapIndex {
   regionsBB: Record<string, BBox>;
 }
 interface SaleSummary { id: number; addr: string; desc: string; prev: [string, number | null, number, boolean][] }
+/** year, id, date, price, market, type, area, house no., €/m², new, package, lat, lon, earlier sales, settlement */
+type AddrSale = [number, number, string, number | null, 0 | 1, number, number | null, string, number | null, 0 | 1, 0 | 1, number, number, number, string];
+interface StreetHit { k: string; name: string; town: string; ob: string; n: number; bb: BBox }
+export interface Street extends StreetHit { sales: AddrSale[]; hn: string }
+type Suggestion = { kind: 'ob' | 'reg'; name: string; sub: string } | { kind: 'st'; hit: StreetHit };
+/** One row in a map info box. */
+interface PopItem { y: number; id: number; price: number | null; label: string; date: string; h: number; m: boolean }
 type Geo = { type: 'Polygon' | 'MultiPolygon'; coordinates: number[][][] | number[][][][] };
 type AreaFeature = { properties: { kind: string; n: string }; geometry: Geo };
 
@@ -59,6 +66,14 @@ const LOCALE = {
   'CooperativeGesturesHandler.MobileHelpText': 'Zemljevid premikate z dvema prstoma',
 };
 
+const PART_LABEL = ['stanovanje', 'hiša', 'poslovni prostor', 'kmetijski objekt', 'garaža', 'parkirno mesto', 'pomožni prostor', 'drug del stavbe'];
+const PART_NEW = ['novo stanovanje', 'nova hiša'];
+const isoShort = (iso: string) => { const [y, mo, d] = iso.split('-').map(Number); return `${d}.${NB}${mo}.${NB}${y}`; };
+/** "novo stanovanje 42 m²" for one row of the address data. */
+export function addrDesc(r: AddrSale): string {
+  const t = r[9] && r[5] < 2 ? PART_NEW[r[5]] : PART_LABEL[r[5]] ?? 'del stavbe';
+  return r[6] ? `${t} ${String(Math.round(r[6] * 10) / 10).replace('.', ',')}${NB}m²` : t;
+}
 const fold = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 const eurFmt = (v: number) => `${grp(v)}${NB}€`;
 const mmdd = (v: number, y: number) => `${v % 100}.${NB}${Math.floor(v / 100)}.${NB}${y}`;
@@ -71,12 +86,14 @@ interface Ctx {
   loading: boolean;
   focus: Focus | null;
   index: MapIndex | null;
+  street: Street | null;
   years: number[];
   yearTotals: Record<Layer, Record<number, number>>;
   newestContract: string;
   setYear: (y: number) => void;
   setLayer: (l: Layer) => void;
   setFocus: (f: Focus | null) => void;
+  setStreet: (st: Street | null) => void;
   showOnMap: () => void;
 }
 const MapCtx = createContext<Ctx | null>(null);
@@ -100,6 +117,7 @@ export function SalesMapProvider(props: {
   const [loading, setLoading] = useState(true);
   const [focus, setFocus] = useState<Focus | null>(props.initialFocus ?? null);
   const [index, setIndex] = useState<MapIndex | null>(null);
+  const [street, setStreet] = useState<Street | null>(null);
   const cache = useRef(new Map<string, LayerFile>());
 
   useEffect(() => {
@@ -130,9 +148,9 @@ export function SalesMapProvider(props: {
   const matches = file && file.y === year && file.layer === layer;
   const data: LayerSummary = matches ? file : props.initial.y === year && props.initial.layer === layer ? props.initial : file ?? props.initial;
   const value: Ctx = {
-    year, layer, data, file: matches ? file : null, loading, focus, index,
+    year, layer, data, file: matches ? file : null, loading, focus, index, street,
     years: props.years, yearTotals: props.yearTotals, newestContract: props.newestContract,
-    setYear, setLayer, setFocus, showOnMap,
+    setYear, setLayer, setFocus, setStreet, showOnMap,
   };
   return <MapCtx.Provider value={value}>{props.children}</MapCtx.Provider>;
 }
@@ -162,6 +180,12 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [query, setQuery] = useState('');
   const [miss, setMiss] = useState('');
+  const [sugs, setSugs] = useState<Suggestion[]>([]);
+  const [active, setActive] = useState(-1);
+  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const sheetBody = useRef<HTMLDivElement>(null);
+  const qSeq = useRef(0);
   const listId = useId();
 
   const padding = useCallback(() => {
@@ -279,6 +303,17 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
           'circle-opacity': 0.9,
         },
       });
+      // Sales on a searched street, all years: rings over the year's dots.
+      map.addSource('addr', { type: 'geojson', data: streetGeo(live.current.street) as never });
+      map.addLayer({
+        id: 'addr-pts', type: 'circle', source: 'addr',
+        paint: {
+          'circle-color': ['case', ['get', 'hit'], '#e0502a', '#ffffff'],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 14, 7, 17, 10],
+          'circle-stroke-color': ['case', ['get', 'hit'], '#ffffff', '#e0502a'],
+          'circle-stroke-width': 2.5,
+        },
+      });
       baseFilter.current = withinFilter(live.current.focus);
       map.setFilter('sales', baseFilter.current as never);
       const f = live.current.file;
@@ -322,6 +357,17 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     return ['within', multi];
   }
 
+  function streetGeo(st: Street | null) {
+    if (!st) return { type: 'FeatureCollection', features: [] };
+    return {
+      type: 'FeatureCollection',
+      features: st.sales.map((r) => ({
+        type: 'Feature', geometry: { type: 'Point', coordinates: [r[12], r[11]] },
+        properties: { y: r[0], id: r[1], d: r[2], p: r[3], m: r[4], t: r[5], h: r[13], hit: !!st.hn && r[7] === st.hn, desc: addrDesc(r) },
+      })),
+    };
+  }
+
   function focusFilter(f: Focus | null) {
     return (f ? ['all', ['==', ['get', 'kind'], f.kind], ['==', ['get', 'n'], f.name]] : ['==', ['get', 'kind'], '-']) as never;
   }
@@ -350,58 +396,112 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     step();
   }
 
-  function onClick(e: MapMouseEvent) {
+  /** Info box for a click: a popup on desktop, a sheet under the map's controls on phones. */
+  function show(body: HTMLElement, at: MapMouseEvent['lngLat'], point: { x: number; y: number }) {
     const map = mapRef.current, lib = libRef.current;
-    if (!map || !lib || !map.getLayer('sales')) return;
-    const st = live.current;
-    const pad = 6;
-    const hits = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: ['sales'] });
+    if (!map || !lib) return;
     popupRef.current?.remove();
+    if (window.matchMedia('(max-width: 700px), (pointer: coarse)').matches) {
+      sheetBody.current?.replaceChildren(body);
+      setSheet(true);
+      // Keep the tapped place visible above the sheet.
+      const h = map.getContainer().clientHeight;
+      if (point.y > h * 0.4) map.panBy([0, point.y - h * 0.28], { duration: 300 });
+      return;
+    }
+    popupRef.current = new lib.Popup({ maxWidth: '340px', closeButton: true }).setLngLat(at).setDOMContent(body).addTo(map);
+    // Pan so the whole popup is inside the map.
+    const pop = popupRef.current.getElement().getBoundingClientRect();
+    const box = map.getContainer().getBoundingClientRect();
+    const side = sideRef.current?.getBoundingClientRect();
+    const left = side && side.right < box.left + box.width / 2 && side.bottom > pop.top ? side.right + 8 : box.left + 8;
+    let dx = 0, dy = 0;
+    if (pop.left < left) dx = pop.left - left;
+    else if (pop.right > box.right - 8) dx = pop.right - box.right + 8;
+    if (pop.top < box.top + 8) dy = pop.top - box.top - 8;
+    else if (pop.bottom > box.bottom - 8) dy = pop.bottom - box.bottom + 8;
+    if (dx || dy) map.panBy([dx, dy], { duration: 300 });
+  }
+
+  function saleRows(items: PopItem[], header: string, onStreet = false) {
     const body = el('div', { className: 'cn-pop' });
-    if (hits.length) {
-      const seen = new Set<number>();
-      const list = hits.map((h) => h.properties as { id: number; k: number; md: number; p: number; m: number; h: number; L: Layer })
-        .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
-        .sort((a, b) => b.md - a.md);
-      const y = st.data.y;
-      const kinds = LAYER_INFO[st.data.layer].kinds;
-      const shown = list.slice(0, 6);
-      if (list.length > 1) body.append(el('p', { className: 'cn-pop-h', textContent: `Prodaje na tem mestu v letu ${y}: ${list.length}` }));
-      const rows = new Map<number, HTMLElement>();
-      const prevEls = new Map<number, HTMLElement>();
-      for (const p of shown) {
-        const a = el('a', { href: `/prodaja/${y}/${p.id}` });
-        a.append(el('b', { textContent: p.p ? eurFmt(p.p) : 'brez cene' }), ` · ${kinds[p.k]?.[2] ?? ''} · ${mmdd(p.md, y)}`);
-        const extra = el('span', { className: 'cn-pop-x', textContent: 'Nalagam naslov …' });
-        const prev = el('span', { className: 'cn-pop-h2', textContent: p.h ? `Prej prodano že ${p.h}× od leta 2007` : 'Prva prodaja te nepremičnine od leta 2007' });
-        const row = el('div', { className: 'cn-pop-row' }, a, extra, prev);
-        prevEls.set(p.id, prev);
-        if (!p.m) row.append(el('span', { className: 'cn-pop-x', textContent: 'netržna prodaja' }));
-        rows.set(p.id, extra);
-        body.append(row);
-      }
-      if (list.length > shown.length) body.append(el('p', { className: 'cn-pop-x', textContent: `in še ${list.length - shown.length}; povečajte zemljevid` }));
-      fetch(`/api/prodaje?leto=${y}&ids=${shown.map((p) => p.id).join(',')}`)
+    const shown = items.slice(0, 8);
+    if (header) body.append(el('p', { className: 'cn-pop-h', textContent: header }));
+    const rows = new Map<string, { extra: HTMLElement; prev: HTMLElement }>();
+    for (const p of shown) {
+      const a = el('a', { href: `/prodaja/${p.y}/${p.id}` });
+      a.append(el('b', { textContent: p.price ? eurFmt(p.price) : 'brez cene' }), ` · ${p.label} · ${p.date}`);
+      const extra = el('span', { className: 'cn-pop-x', textContent: 'Nalagam naslov …' });
+      const prev = el('span', { className: 'cn-pop-h2', textContent: p.h ? `Prej prodano že ${p.h}× od leta 2007` : 'Prva prodaja te nepremičnine od leta 2007' });
+      const row = el('div', { className: 'cn-pop-row' }, a, extra, prev);
+      if (!p.m) row.append(el('span', { className: 'cn-pop-x', textContent: 'netržna prodaja' }));
+      rows.set(`${p.y}-${p.id}`, { extra, prev });
+      body.append(row);
+    }
+    if (items.length > shown.length) {
+      if (onStreet) {
+        const more = el('p', { className: 'cn-pop-x' }, `in še ${items.length - shown.length}; vse so v `);
+        more.append(el('a', { href: '#naslov', textContent: 'seznamu pod zemljevidom' }));
+        body.append(more);
+      } else body.append(el('p', { className: 'cn-pop-x', textContent: `in še ${items.length - shown.length}; povečajte zemljevid` }));
+    }
+    // Addresses and earlier sales, one request per contract year.
+    const byYear = new Map<number, number[]>();
+    shown.forEach((p) => byYear.set(p.y, [...(byYear.get(p.y) ?? []), p.id]));
+    byYear.forEach((ids, y) => {
+      fetch(`/api/prodaje?leto=${y}&ids=${ids.join(',')}`)
         .then((r) => r.json())
         .then((arr: SaleSummary[]) => arr.forEach((x) => {
-          const t = rows.get(x.id); if (t) t.textContent = [x.addr, x.desc].filter(Boolean).join(' · ');
-          const pv = prevEls.get(x.id);
+          const t = rows.get(`${y}-${x.id}`);
+          if (!t) return;
+          t.extra.textContent = [x.addr, x.desc].filter(Boolean).join(' · ');
           // A price for a contract with many parts is not this property's price, so it is not shown.
-          if (pv && x.prev.length) pv.textContent = `Prej prodano: ${x.prev.map(([d, pr, n, odd]) => `${d.slice(0, 4)}${n > 1 ? ' (v pogodbi z več deli)' : pr ? ` za ${eurFmt(Math.round(pr))}${odd ? ' (nenavadna cena)' : ''}` : ''}`).join(', ')}`;
+          if (x.prev.length) t.prev.textContent = `Prej prodano: ${x.prev.map(([d, pr, n, odd]) => `${d.slice(0, 4)}${n > 1 ? ' (v pogodbi z več deli)' : pr ? ` za ${eurFmt(Math.round(pr))}${odd ? ' (nenavadna cena)' : ''}` : ''}`).join(', ')}`;
         }))
-        .catch(() => rows.forEach((t) => { t.textContent = ''; }));
-    } else {
-      const ob = map.queryRenderedFeatures(e.point, { layers: ['ob-fill'] })[0];
-      if (!ob) return;
-      const name = String(ob.properties?.n ?? '');
-      const n = st.data.ob[name] ?? 0;
-      body.append(
-        el('p', { className: 'cn-pop-h', textContent: `Občina ${name}` }),
-        el('p', { textContent: `${LAYER_INFO[st.data.layer].noun}, leto ${st.data.y}, vpisane prodaje: ${grp(n)}` }),
-        el('a', { href: `/statistika/${obcinaSlug(name)}`, textContent: 'Cene in prodaje v občini' }),
-      );
+        .catch(() => rows.forEach((t) => { t.extra.textContent = ''; }));
+    });
+    return body;
+  }
+
+  function onClick(e: MapMouseEvent) {
+    const map = mapRef.current;
+    if (!map || !map.getLayer('sales')) return;
+    const st = live.current;
+    const pad = 8;
+    const area: [[number, number], [number, number]] = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+    const onStreet = map.queryRenderedFeatures(area, { layers: ['addr-pts'] });
+    if (onStreet.length) {
+      const seen = new Set<number>();
+      const items = onStreet.map((h) => h.properties as { y: number; id: number; d: string; p: number | null; m: number; h: number; desc: string })
+        .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+        .sort((a, b) => (a.d < b.d ? 1 : -1))
+        .map((p) => ({ y: p.y, id: p.id, price: p.p, label: p.desc, date: isoShort(p.d), h: p.h, m: !!p.m }));
+      show(saleRows(items, items.length > 1 ? `Prodaje na tem mestu od leta 2007: ${items.length}` : '', true), e.lngLat, e.point);
+      return;
     }
-    popupRef.current = new lib.Popup({ maxWidth: '320px', closeButton: true }).setLngLat(e.lngLat).setDOMContent(body).addTo(map);
+    const hits = map.queryRenderedFeatures(area, { layers: ['sales'] });
+    if (hits.length) {
+      const seen = new Set<number>();
+      const y = st.data.y;
+      const kinds = LAYER_INFO[st.data.layer].kinds;
+      const items = hits.map((h) => h.properties as { id: number; k: number; md: number; p: number; m: number; h: number })
+        .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+        .sort((a, b) => b.md - a.md)
+        .map((p) => ({ y, id: p.id, price: p.p, label: kinds[p.k]?.[2] ?? '', date: mmdd(p.md, y), h: p.h, m: !!p.m }));
+      show(saleRows(items, items.length > 1 ? `Prodaje na tem mestu v letu ${y}: ${items.length}` : ''), e.lngLat, e.point);
+      return;
+    }
+    const ob = map.queryRenderedFeatures(e.point, { layers: ['ob-fill'] })[0];
+    if (!ob) { popupRef.current?.remove(); setSheet(false); return; }
+    const name = String(ob.properties?.n ?? '');
+    const n = st.data.ob[name] ?? 0;
+    const body = el('div', { className: 'cn-pop' });
+    body.append(
+      el('p', { className: 'cn-pop-h', textContent: `Občina ${name}` }),
+      el('p', { textContent: `${LAYER_INFO[st.data.layer].noun}, leto ${st.data.y}, vpisane prodaje: ${grp(n)}` }),
+      el('a', { href: `/statistika/${obcinaSlug(name)}`, textContent: 'Cene in prodaje v občini' }),
+    );
+    show(body, e.lngLat, e.point);
   }
 
   // New year or layer: swap the dots.
@@ -409,6 +509,7 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     const map = mapRef.current;
     if (!map || !ready || !m.file) return;
     popupRef.current?.remove();
+    setSheet(false);
     setSales(map, m.file, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [m.file, ready]);
@@ -429,20 +530,106 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [m.focus, ready]);
 
+  // New street: draw its sales and fly there (to the house when a number was given).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    (map.getSource('addr') as GeoJSONSource | undefined)?.setData(streetGeo(m.street) as never);
+    popupRef.current?.remove();
+    setSheet(false);
+    if (!m.street) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const house = m.street.hn ? m.street.sales.find((r) => r[7] === m.street!.hn) : undefined;
+    if (house) map.flyTo({ center: [house[12], house[11]], zoom: 17, duration: reduce ? 0 : 1200, padding: padding() });
+    else {
+      const [w, so, ea, n] = m.street.bb;
+      const d = 0.0015;
+      map.fitBounds([w - d, so - d, ea + d, n + d], { padding: padding(), maxZoom: 16.5, duration: reduce ? 0 : 1200 });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.street, ready]);
+
+  // Suggestions while typing: municipalities and regions from the map index, streets from the server.
+  useEffect(() => {
+    const q = fold(query);
+    if (q.length < 2 || !m.index) { setSugs([]); return; }
+    const seq = ++qSeq.current;
+    const local: Suggestion[] = [];
+    for (const r of Object.keys(m.index.regionsBB)) if (fold(r).startsWith(q)) local.push({ kind: 'reg', name: r, sub: 'regija' });
+    for (const o of m.index.obcine) if (fold(o.n).startsWith(q)) local.push({ kind: 'ob', name: o.n, sub: `občina, ${o.r}` });
+    setSugs(local.slice(0, 4));
+    const t = window.setTimeout(() => {
+      fetch(`/api/naslov?q=${encodeURIComponent(query.trim())}`)
+        .then((r) => r.json())
+        .then((res: { hits: StreetHit[] }) => {
+          if (seq !== qSeq.current) return;
+          setSugs([...local.slice(0, res.hits.length ? 3 : 4), ...res.hits.slice(0, 7).map((hit) => ({ kind: 'st' as const, hit }))]);
+        })
+        .catch(() => undefined);
+    }, 160);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, m.index]);
+
+  function pick(sg: Suggestion) {
+    setOpen(false);
+    setActive(-1);
+    setMiss('');
+    if (sg.kind === 'st') {
+      const hn = (query.match(/\b(\d+\s?[a-zA-Z]?)\s*(?:,.*)?$/)?.[1] ?? '').replace(/\s/g, '').toLowerCase();
+      setQuery(`${sg.hit.name}${hn ? ` ${hn}` : ''}, ${sg.hit.town}`);
+      fetch(`/api/naslov?k=${encodeURIComponent(sg.hit.k)}`)
+        .then((r) => r.json())
+        .then((st: Street) => {
+          // Stay inside the municipality or region page when the street is in it.
+          const f = live.current.focus;
+          const obRegion = live.current.index?.obcine.find((o) => o.n === st.ob)?.r;
+          if (f && !(f.kind === 'ob' ? f.name === st.ob : f.name === obRegion)) m.setFocus(null);
+          m.setStreet({ ...st, hn: st.sales.some((r) => r[7] === hn) ? hn : '' });
+          if (hn && !st.sales.some((r) => r[7] === hn)) setMiss(`Na številki ${hn} ni vpisanih prodaj od leta 2007. Spodaj so vse prodaje na ulici.`);
+        })
+        .catch(() => setMiss('Iskanje trenutno ne deluje. Poskusite znova.'));
+      return;
+    }
+    setQuery(sg.name);
+    m.setStreet(null);
+    if (!m.index) return;
+    if (sg.kind === 'reg') m.setFocus({ kind: 'reg', name: sg.name, bb: m.index.regionsBB[sg.name] });
+    else {
+      const o = m.index.obcine.find((x) => x.n === sg.name);
+      if (o) m.setFocus({ kind: 'ob', name: o.n, region: o.r, bb: o.bb });
+    }
+  }
+
   const onSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = fold(query);
     if (!q || !m.index) return;
+    if (active >= 0 && sugs[active]) { pick(sugs[active]); return; }
+    // An address ("Prušnikova 3") goes to the best street; a plain place name to the municipality.
+    const looksLikeAddress = /\d/.test(q) || /(ulica|cesta|pot|trg|ul\.)/.test(q);
+    const first = sugs.find((x) => x.kind === 'st');
+    const exactPlace = sugs.find((x) => x.kind !== 'st' && fold(x.name) === q);
+    if (exactPlace) { pick(exactPlace); return; }
+    if (first && (looksLikeAddress || !sugs.some((x) => x.kind !== 'st'))) { pick(first); return; }
+    if (!first && looksLikeAddress) {
+      fetch(`/api/naslov?q=${encodeURIComponent(query.trim())}`).then((r) => r.json()).then((res: { hits: StreetHit[] }) => {
+        if (res.hits[0]) pick({ kind: 'st', hit: res.hits[0] });
+        else setMiss(`Ne najdem naslova »${query.trim()}«. Vpišite ulico in kraj, npr. Prušnikova ulica 3, Maribor, ali ime občine.`);
+      }).catch(() => undefined);
+      return;
+    }
     const regions = Object.keys(m.index.regionsBB);
     const ob = m.index.obcine;
     const hitOb = ob.find((o) => fold(o.n) === q) ?? ob.find((o) => fold(o.n).startsWith(q)) ?? ob.find((o) => fold(o.n).includes(q));
     const hitReg = regions.find((r) => fold(r) === q) ?? regions.find((r) => fold(r).startsWith(q));
+    setOpen(false);
     if (hitReg && (!hitOb || fold(hitReg) === q)) {
-      setMiss(''); m.setFocus({ kind: 'reg', name: hitReg, bb: m.index.regionsBB[hitReg] });
+      m.setStreet(null); setMiss(''); m.setFocus({ kind: 'reg', name: hitReg, bb: m.index.regionsBB[hitReg] });
     } else if (hitOb) {
-      setMiss(''); m.setFocus({ kind: 'ob', name: hitOb.n, region: hitOb.r, bb: hitOb.bb });
+      m.setStreet(null); setMiss(''); m.setFocus({ kind: 'ob', name: hitOb.n, region: hitOb.r, bb: hitOb.bb });
     } else {
-      setMiss(`Ne najdem občine »${query.trim()}«. Poskusite z imenom občine, npr. Maribor ali Kranj.`);
+      setMiss(`Ne najdem »${query.trim()}«. Vpišite ulico in kraj, npr. Prušnikova ulica 3, Maribor, ali ime občine.`);
     }
   };
 
@@ -456,28 +643,63 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
       <div className={s.mapBox}>
         <div ref={boxRef} className={s.map} role="region" aria-label={`Zemljevid prodaj (${info.noun}) v letu ${m.year}; vsaka pika je ena prodaja`} />
         {!ready ? <p className={s.mapWait}>Nalagam zemljevid …</p> : null}
+        <div className={s.sheet} hidden={!sheet} role="dialog" aria-label="Podrobnosti prodaje">
+          <button type="button" className={s.sheetX} aria-label="Zapri" onClick={() => setSheet(false)}>×</button>
+          <div ref={sheetBody} />
+        </div>
       </div>
 
       <div className={s.side} ref={sideRef}>
         <div className={s.panel}>
           <h1 className={s.h1}>{props.title}</h1>
           <div className={s.meta}>{props.meta}</div>
-          <form className={s.search} role="search" onSubmit={onSearch}>
-            <label htmlFor={`${listId}-q`} className={s.sr}>Poišči občino ali regijo</label>
-            <input
-              id={`${listId}-q`}
-              type="search"
-              list={`${listId}-l`}
-              placeholder="Občina, npr. Maribor"
-              value={query}
-              onChange={(e) => { setQuery(e.target.value); setMiss(''); }}
-              autoComplete="off"
-            />
-            <datalist id={`${listId}-l`}>
-              {m.index?.obcine.map((o) => <option key={o.n} value={o.n} />)}
-            </datalist>
+          <form className={s.search} role="search" onSubmit={onSearch} autoComplete="off">
+            <label htmlFor={`${listId}-q`} className={s.sr}>Vpišite naslov, ulico ali občino</label>
+            <div className={s.combo}>
+              <input
+                id={`${listId}-q`}
+                type="search"
+                role="combobox"
+                aria-expanded={open && sugs.length > 0}
+                aria-controls={`${listId}-l`}
+                aria-autocomplete="list"
+                aria-activedescendant={active >= 0 ? `${listId}-o${active}` : undefined}
+                placeholder="Naslov ali občina"
+                aria-describedby={`${listId}-h`}
+                value={query}
+                enterKeyHint="search"
+                onChange={(e) => { setQuery(e.target.value); setMiss(''); setOpen(true); setActive(-1); }}
+                onFocus={() => setOpen(true)}
+                onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, sugs.length - 1)); }
+                  else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, -1)); }
+                  else if (e.key === 'Escape') { setOpen(false); setActive(-1); }
+                }}
+              />
+              {open && sugs.length ? (
+                <ul id={`${listId}-l`} role="listbox" className={s.sugs} aria-label="Predlogi">
+                  {sugs.map((sg, i) => (
+                    <li
+                      key={sg.kind === 'st' ? sg.hit.k : `${sg.kind}-${sg.name}`}
+                      id={`${listId}-o${i}`}
+                      role="option"
+                      aria-selected={i === active}
+                      onMouseDown={(e) => { e.preventDefault(); pick(sg); }}
+                    >
+                      {sg.kind === 'st' ? (
+                        <><b>{sg.hit.name}</b><span>{sg.hit.town !== sg.hit.name ? `${sg.hit.town}, ` : ''}{sg.hit.town !== sg.hit.ob ? `občina ${sg.hit.ob}, ` : ''}{grp(sg.hit.n)} {plural(sg.hit.n, ['prodaja', 'prodaji', 'prodaje', 'prodaj'])}</span></>
+                      ) : (
+                        <><b>{sg.name}</b><span>{sg.sub}</span></>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
             <button type="submit">Pokaži</button>
           </form>
+          <p className={s.hint} id={`${listId}-h`}>Npr. Prušnikova 52, Maribor ali Kranj</p>
           {miss ? <p className={s.miss} role="status">{miss}</p> : null}
           <div className={s.tools} role="group" aria-label="Vrsta nepremičnin">
             {(Object.keys(LAYER_INFO) as Layer[]).map((l) => (
@@ -492,6 +714,17 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
               </select>
             </label>
           </div>
+          {m.street ? (
+            <div className={s.focus} role="status">
+              <p>
+                <b>{m.street.name}{m.street.town !== m.street.name ? `, ${m.street.town}` : ''}</b>: od leta 2007{' '}
+                <b>{grp(m.street.n)}</b> {plural(m.street.n, ['vpisana prodaja', 'vpisani prodaji', 'vpisane prodaje', 'vpisanih prodaj'])} stavb
+                {m.street.hn ? <>, na številki {m.street.hn}: <b>{m.street.sales.filter((r) => r[7] === m.street!.hn).length}</b></> : null}.
+                {' '}Obkrožene pike na zemljevidu; <a href="#naslov">seznam prodaj</a>.
+              </p>
+              <button type="button" onClick={() => { m.setStreet(null); setQuery(''); }}>Počisti naslov</button>
+            </div>
+          ) : null}
           {m.focus ? (
             <div className={s.focus} role="status">
               <p>
@@ -519,7 +752,83 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
           {m.loading ? <p className={s.loading} role="status">Nalagam prodaje …</p> : null}
         </div>
       </div>
+      {m.street ? <StreetSales street={m.street} /> : null}
     </section>
+  );
+}
+
+const KIND_FILTERS: [string, string, (r: AddrSale) => boolean][] = [
+  ['vse', 'Vse', () => true],
+  ['st', 'Stanovanja', (r) => r[5] === 0],
+  ['hi', 'Hiše', (r) => r[5] === 1],
+  ['dr', 'Drugo', (r) => r[5] > 1],
+];
+
+/** Every recorded sale of a building on the searched street, newest first. */
+function StreetSales({ street }: { street: Street }) {
+  const [kind, setKind] = useState('vse');
+  const [limit, setLimit] = useState(25);
+  useEffect(() => { setKind('vse'); setLimit(25); }, [street]);
+  const test = KIND_FILTERS.find((k) => k[0] === kind)![2];
+  const house = street.hn ? street.sales.filter((r) => r[7] === street.hn) : [];
+  const rows = street.sales.filter(test);
+  const place = street.town !== street.name ? `, ${street.town}` : '';
+  const table = (list: AddrSale[]) => (
+    <table className={`${s.tbl} ${s.tblc}`}>
+      <thead><tr><th>Datum</th><th>Naslov</th><th>Nepremičnina</th><th className={s.num}>Cena</th><th className={s.num}>€/m²</th></tr></thead>
+      <tbody>
+        {list.map((r) => (
+          <tr key={`${r[0]}-${r[1]}`} className={s.row}>
+            <td>{isoShort(r[2])}</td>
+            <td className={s.place}>
+              <a className={s.rowlink} href={`/prodaja/${r[0]}/${r[1]}`}>{street.name}{r[7] ? ` ${r[7]}` : ''}</a>
+              {r[14] ? <small>{r[14]}</small> : null}
+            </td>
+            <td>
+              {addrDesc(r)}
+              {r[13] ? <span className={s.prev}>prej prodano {r[13]}×</span> : null}
+              {!r[4] ? <span className={s.muted}>netržna prodaja</span> : r[10] ? <span className={s.muted}>v pogodbi z več deli</span> : null}
+            </td>
+            <td className={`${s.num} ${s.strong}`}>{r[3] ? eurFmt(r[3]) : '–'}</td>
+            <td className={s.num}>{r[8] ? `${grp(Math.round(r[8]))}${NB}€` : '–'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <div className={`${s.wrap} ${s.addr}`} id="naslov">
+      {house.length ? (
+        <>
+          <h2 className={s.h2}>{street.name} {street.hn}{place}</h2>
+          <p className={s.lead}>
+            Na tem naslovu je od leta 2007 vpisanih <b>{house.length}</b> {plural(house.length, ['prodaja', 'prodaji', 'prodaje', 'prodaj'])} stanovanj, hiš ali drugih delov stavb.
+            Klik na vrstico odpre vse podatke o prodaji.
+          </p>
+          {table(house)}
+        </>
+      ) : null}
+      <h2 className={s.h2} style={house.length ? { marginTop: 36 } : undefined}>Prodaje na ulici {street.name}{place}</h2>
+      <p className={s.lead}>
+        Od leta 2007 je GURS na tej ulici vpisal <b>{grp(street.n)}</b> {plural(street.n, ['prodajo', 'prodaji', 'prodaje', 'prodaj'])} stavb ali njihovih delov
+        (stanovanja, hiše, poslovni prostori, garaže), občina {street.ob}. Prodaje zemljišč GURS ne vodi po naslovu, zato jih tu ni.
+      </p>
+      <div className={s.tools} role="group" aria-label="Vrsta">
+        {KIND_FILTERS.map(([k, label, f]) => {
+          const n = street.sales.filter(f).length;
+          return n || k === 'vse' ? (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => { setKind(k); setLimit(25); }}>{label} ({grp(n)})</button>
+          ) : null;
+        })}
+      </div>
+      <div style={{ marginTop: 12 }}>{table(rows.slice(0, limit))}</div>
+      {rows.length > limit ? (
+        <button type="button" className={s.more} onClick={() => setLimit((l) => l + 50)}>
+          Pokaži še {grp(Math.min(50, rows.length - limit))} (skupaj {grp(rows.length)})
+        </button>
+      ) : null}
+      {street.sales.length < street.n ? <p className={s.lead}>Prikazanih je zadnjih {grp(street.sales.length)} prodaj.</p> : null}
+    </div>
   );
 }
 

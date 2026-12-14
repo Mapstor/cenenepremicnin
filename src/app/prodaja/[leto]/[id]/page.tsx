@@ -116,7 +116,7 @@ export default async function SalePage({ params }: P) {
                         {h[4] > 1 && h[2] ? <small className={s.sub}>cena vseh delov skupaj</small> : null}
                         {oddPrice(h[2], mainArea(x), h[4]) ? <small className={s.sub}>nenavadna cena za to površino</small> : null}
                       </td>
-                      <td className={s.num}>
+                      <td className={`${s.num}${ch === null || !before ? ` ${s.nochg}` : ''}`}>
                         {ch === null || !before ? '–' : (
                           <>
                             <b className={ch >= 0 ? s.up2 : s.down2}>{ch > 0 ? '+' : ''}{ch} %</b>

@@ -52,3 +52,11 @@ After `build_etn.py`, run `python3 scripts/etn/build_dots.py`. It writes `public
 `base.svg` (borders), `index.json` (municipality and region zoom boxes) and `<year>-<layer>.json`
 (layers homes, land, business: counts per region and municipality, and the dots by month).
 Counts are every recorded sale; a sale with no coordinates is counted but not drawn (common before 2010).
+
+## Address search
+
+Then run `python3 scripts/etn/build_addr.py`. It writes `src/data/addr/`: `index.json.gz` (one row per
+street and municipality with recorded sales of buildings) and `s00`–`s31.json.gz` (the sales on each
+street). `/api/naslov` reads them. Land-only sales have no street address at GURS and are left out.
+Streets of the same name in one municipality are merged, and a cut-short name ("Prušnikova") is
+merged into the full one ("Prušnikova ulica").

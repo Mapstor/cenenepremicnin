@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const info = new Date('2026-12-13');
   return [
     { url: `${BASE}/`, lastModified: data },
+    ...['statistika', 'lestvice', 'lestvice/najdrazje-nepremicnine', 'lestvice/novogradnje'].map((p) => ({ url: `${BASE}/${p}`, lastModified: data })),
     ...regions().map((r) => ({ url: `${BASE}/regije/${r.slug}`, lastModified: data })),
     ...municipalities().map((m) => ({ url: `${BASE}/statistika/${encodeURI(m.slug)}`, lastModified: data })),
     ...['o-podatkih', 'o-nas', 'kontakt', 'zasebnost', 'pogoji-uporabe'].map((p) => ({ url: `${BASE}/${p}`, lastModified: info })),
