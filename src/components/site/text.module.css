@@ -19,3 +19,9 @@
 .body h2::after { content: ''; display: block; width: 48px; height: 4px; margin-top: 6px; border-radius: 3px; background: #e0502a; }
 .body b { color: #203a8f; }
 .body th { background: #203a8f; color: #fff; border-bottom: 0; }
+/* iPhone Safari (393 px) pushed the 5-column check table 13 px past the screen edge (14 Dec 2026). */
+@media (max-width: 600px) {
+  .body table { table-layout: fixed; font-size: 14px; }
+  .body th, .body td { padding: 7px 5px; }
+  .body th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+}
