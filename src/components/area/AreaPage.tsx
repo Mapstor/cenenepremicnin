@@ -75,6 +75,12 @@ export default function AreaPage({ area }: { area: Area }) {
               Leta {defaultYear} je GURS {inArea} vpisal <b>{grp(homesLast)}</b>{' '}
               {plural(homesLast, ['prodajo', 'prodaji', 'prodaje', 'prodaj'])} stanovanj in hiš; od leta 2007 skupaj{' '}
               <b>{grp(homesTotal)}</b> {plural(homesTotal, ['prodajo', 'prodaji', 'prodaje', 'prodaj'])}. Podatki GURS z dne {exportDate}.
+              {sales.median ? (
+                <span className={s.med}>
+                  Tipična cena stanovanja: <b>{eurM2(sales.median.value)}</b>
+                  <small>mediana {grp(sales.median.n)} tržnih prodaj v zadnjih 12 mesecih · <a href="#cena-m2">kako</a></small>
+                </span>
+              ) : null}
             </>
           }
         />
@@ -101,13 +107,14 @@ export default function AreaPage({ area }: { area: Area }) {
       </SalesMapProvider>
 
       {sales.median ? (
-        <section className={`${s.wrap} ${s.sec}`}>
+        <section className={`${s.wrap} ${s.sec}`} id="cena-m2">
           <h2 className={s.h2}>Tipična cena stanovanja {inArea}</h2>
           <p className={s.big}>{eurM2(sales.median.value)}</p>
           <p className={s.lead}>
-            Mediana {grp(sales.median.n)} tržnih prodaj celih stanovanj od {dateShort(sales.median.from)} do{' '}
-            {dateShort(sales.median.to)}. Naš izračun iz podatkov GURS; GURS za večja mesta objavlja svoje številke, ki so
-            lahko nekaj odstotkov višje.
+            Polovica od {grp(sales.median.n)} tržnih prodaj celih stanovanj med {dateShort(sales.median.from)} in{' '}
+            {dateShort(sales.median.to)} je bila dražja, polovica cenejša. Vključene so novogradnje in rabljena stanovanja. To je
+            naš izračun iz podatkov GURS; GURS za večja mesta objavlja svoje mediane samo za rabljena stanovanja, zato se
+            številki razlikujeta za nekaj odstotkov. <a href="/o-podatkih">Več o izračunu</a>.
           </p>
         </section>
       ) : null}

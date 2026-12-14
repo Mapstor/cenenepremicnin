@@ -81,6 +81,10 @@
 .oblist li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #d3d8e0; break-inside: avoid; font-size: 15px; }
 .oblist span { font-weight: 700; }
 .up { margin: 14px 0 0; font-weight: 700; }
+.med { display: block; margin-top: 12px; padding-top: 10px; border-top: 1px solid #d3d8e0; font-size: 17px; color: #1b2130; }
+.med b { font-size: 26px; font-weight: 800; }
+.med small { display: block; font-size: 13px; color: #4a5263; }
+#cena-m2 { scroll-margin-top: 12px; }
 .big { margin: 0 0 6px; font-size: 44px; font-weight: 800; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 15px; background: #fff; border: 1px solid #d3d8e0; }
 .tbl th { text-align: left; font-size: 13px; color: #4a5263; font-weight: 700; padding: 10px 12px; border-bottom: 2px solid #1b2130; }

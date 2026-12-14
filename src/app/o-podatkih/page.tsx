@@ -56,10 +56,16 @@ export default function Page() {
         cene z drugimi deli) in GURS posla ni označil, da ima neustrezne podatke. Pri hišah cene na m² ne računamo, ker cena
         vključuje zemljišče; kažemo ceno, površino in zemljišče.
       </p>
+      <h2>Tipična cena stanovanja</h2>
       <p>
-        Lastnih povprečij ali median cen za zdaj ne objavljamo: naš izračun je bil 3 do 8 % pod medianami, ki jih GURS objavlja v
-        svojih poročilih, ker GURS uporablja drugačen izbor poslov. Uradne številke za večja mesta so v poročilih GURS o trgu
-        nepremičnin.
+        Na straneh regij in občin je tipična cena stanovanja mediana cen na m² tržnih prodaj celih stanovanj v zadnjih 12
+        mesecih pred zadnjo pogodbo v izvozu: polovica prodaj je bila dražja, polovica cenejša. Vključene so novogradnje in
+        rabljena stanovanja. Kjer je bilo v tem času manj kot 10 takih prodaj, mediane ne kažemo.
+      </p>
+      <p>
+        To je naš izračun. GURS v svojih poročilih objavlja mediane za rabljena stanovanja v večjih mestih, ki so bile pri naših
+        preverjanjih za 3 do 8 % višje od naših, ker GURS uporablja drugačen izbor poslov. Za uradno številko glejte poročila
+        GURS o trgu nepremičnin.
       </p>
 
       <h2>Lokacija na zemljevidu</h2>

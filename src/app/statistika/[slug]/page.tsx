@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const a = find((await params).slug);
   if (!a) return {};
   const title = `Cene nepremičnin ${a.name}: vse prodaje stanovanj in hiš od 2007`;
-  const description = `Vse prodaje nepremičnin v občini ${a.name} od leta 2007 po podatkih GURS: zadnje prodaje stanovanj s ceno na m², prodaje hiš, prodaje po letih in zemljevid.`;
+  const description = `Cene nepremičnin v občini ${a.name}: tipična cena stanovanja na m² in vse prodaje od leta 2007 po podatkih GURS, zadnje prodaje stanovanj in hiš s cenami, prodaje po letih in zemljevid.`;
   return {
     title: { absolute: title },
     description,

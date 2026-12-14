@@ -249,8 +249,10 @@ status 2 (tržen posel – neustrezni podatki). Do not bring it back.
   1/1); contract price not shared with other parts at one price. Houses show price, floor
   area and land, no €/m².
 - No silent outlier deletion: a sale that looks wrong is labelled, not removed.
-- Do not publish our own medians until the method matches GURS's (ours run 3–8% below their
-  published used-apartment medians); cite GURS's published figures instead.
+- Own medians: changed 14 Dec 2026 (Marko: yes). Region and municipality pages show our median
+  €/m² for apartments (market, whole, own price; last 12 months; at least 10 sales), labelled as
+  our calculation, with the note that GURS's used-apartment medians run 3–8% higher.
+  Switch: `SHOW_OWN_MEDIANS` in `src/lib/area.ts`. No medians for houses.
 
 ### Property type mapping (for UI filters):
 ```typescript

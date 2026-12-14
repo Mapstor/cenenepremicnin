@@ -11,10 +11,11 @@ import geo from '@/data/geo/slovenia.json';
 import outlines from '@/data/geo/obcine-paths.json';
 
 /**
- * Own median €/m² for apartments. Off: Marko approved "no own medians until our method matches
- * GURS's" (11 Dec 2026). Ours run 3–8% below GURS's published used-apartment medians.
+ * Own median €/m² for apartments, last 12 months, at least 10 sales. Switched on by Marko on
+ * 14 Dec 2026 (the top results for "cene nepremičnin <kraj>" all answer with €/m²). Labelled as our
+ * calculation; ours run 3–8% below GURS's published used-apartment medians.
  */
-export const SHOW_OWN_MEDIANS = false;
+export const SHOW_OWN_MEDIANS = true;
 
 type Box = [number, number, number, number];
 export type AreaKind = 'reg' | 'ob';
