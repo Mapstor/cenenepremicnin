@@ -2,8 +2,9 @@
 // sales per year, its municipalities, and its newest market sales with prices.
 import s from '@/app/home.module.css';
 import { MapHero, SalesMapProvider, YearBars } from '@/components/home/SalesMap';
-import { Area, areaSales, areaYearTotals, municipalities, municipalityCounts, nationalSummary, years } from '@/lib/area';
-import { Sale, dateShort, describe, eur, eurM2, loadMeta } from '@/lib/etn';
+import { Area, areaSales, areaYearTotals, latestSales, listable, municipalities, municipalityCounts, nationalSummary, years } from '@/lib/area';
+import { Sale, dateShort, eurM2, loadMeta } from '@/lib/etn';
+import SaleTable from '@/components/sale/SaleTable';
 import { grp, plural, regionSlug } from '@/lib/fmt';
 
 const SITE = 'https://www.cenenepremicnin.com';
@@ -16,22 +17,17 @@ export function areaTitle(a: Area) {
   return a.kind === 'reg' ? `Cene nepremičnin v regiji ${a.name}` : `Cene nepremičnin v občini ${a.name}`;
 }
 
-function where(s: Sale, a: Area) {
-  // In a municipality the cadastral community says more than the municipality name.
-  const place = s.addr || s.ko;
-  const extra = a.kind === 'reg' ? s.ob : s.addr && s.ko && !s.addr.includes(s.ko) ? `k. o. ${s.ko}` : '';
-  return { place, extra };
-}
-
 export default function AreaPage({ area }: { area: Area }) {
   const meta = loadMeta();
   const allYears = years();
   const newestYear = Number(meta.newest_contract.slice(0, 4));
-  const defaultYear = newestYear - 1;
+  const defaultYear = newestYear;
   const totals = areaYearTotals(area);
   const homesTotal = allYears.reduce((n, y) => n + totals.homes[y], 0);
   const homesLast = totals.homes[defaultYear];
   const sales = areaSales(area);
+  const inSel = (x: Sale) => (area.kind === 'ob' ? x.ob === area.name : x.reg === area.name);
+  const latest = latestSales((x) => inSel(x) && listable(x), 10);
   const counts = municipalityCounts(defaultYear);
   const list = municipalities()
     .filter((m) => m.region === area.region && m.name !== area.name)
@@ -65,14 +61,13 @@ export default function AreaPage({ area }: { area: Area }) {
         years={allYears}
         yearTotals={totals}
         newestContract={meta.newest_contract}
-        initialFocus={{ kind: area.kind, name: area.name, region: area.kind === 'ob' ? area.region : undefined, box: area.box }}
+        initialFocus={{ kind: area.kind, name: area.name, region: area.kind === 'ob' ? area.region : undefined, bb: area.bb }}
       >
         <MapHero
           title={areaTitle(area)}
-          highlight={area.outline}
           meta={
             <>
-              Leta {defaultYear} je GURS {inArea} vpisal <b>{grp(homesLast)}</b>{' '}
+              Leta {defaultYear} (do {dateShort(meta.newest_contract)}) je GURS {inArea} vpisal <b>{grp(homesLast)}</b>{' '}
               {plural(homesLast, ['prodajo', 'prodaji', 'prodaje', 'prodaj'])} stanovanj in hiš; od leta 2007 skupaj{' '}
               <b>{grp(homesTotal)}</b> {plural(homesTotal, ['prodajo', 'prodaji', 'prodaje', 'prodaj'])}. Podatki GURS z dne {exportDate}.
               {sales.median ? (
@@ -84,6 +79,15 @@ export default function AreaPage({ area }: { area: Area }) {
             </>
           }
         />
+        <section className={`${s.wrap} ${s.sec}`}>
+          <h2 className={s.h2}>Zadnje vpisane prodaje {inArea}</h2>
+          <p className={s.lead}>
+            Najnovejše tržne prodaje stanovanj in hiš v izvozu GURS z dne {exportDate}. Kliknite prodajo za vse podatke.
+          </p>
+          {latest.length ? <SaleTable sales={latest} place={area.kind === 'reg' ? 'ob' : 'none'} /> : (
+            <p className={s.lead}>GURS od leta 2007 {inArea} ni vpisal tržne prodaje stanovanja ali hiše s ceno.</p>
+          )}
+        </section>
         <section className={`${s.wrap} ${s.sec} ${s.two}`}>
           <YearBars title={`Prodaje po letih ${inArea}`} />
           <div>
@@ -126,25 +130,7 @@ export default function AreaPage({ area }: { area: Area }) {
           niso prodaje v živo.
         </p>
         {sales.apartments.length ? (
-          <table className={s.tbl}>
-            <thead>
-              <tr><th>Datum</th><th>Kje</th><th>Kaj</th><th className={s.num}>Cena</th><th className={s.num}>Cena na m²</th></tr>
-            </thead>
-            <tbody>
-              {sales.apartments.map((x) => {
-                const w = where(x, area);
-                return (
-                  <tr key={x.id}>
-                    <td>{dateShort(x.d)}</td>
-                    <td className={s.place}>{w.place}{w.extra ? <small>{w.extra}</small> : null}</td>
-                    <td>{describe(x)}</td>
-                    <td className={s.num}>{eur(x.p ?? 0)}</td>
-                    <td className={`${s.num} ${s.strong}`}>{eurM2(x.eurm2 ?? 0)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <SaleTable sales={sales.apartments} place={area.kind === 'reg' ? 'ob' : 'none'} />
         ) : (
           <p className={s.lead}>GURS od leta 2007 {inArea} ni vpisal tržne prodaje celega stanovanja s svojo ceno.</p>
         )}
@@ -154,24 +140,7 @@ export default function AreaPage({ area }: { area: Area }) {
         <h2 className={s.h2}>Zadnje prodaje hiš {inArea}</h2>
         <p className={s.lead}>Tržne prodaje. Pri hišah cene na m² ne računamo, ker cena vključuje tudi zemljišče.</p>
         {sales.houses.length ? (
-          <table className={s.tbl}>
-            <thead>
-              <tr><th>Datum</th><th>Kje</th><th>Kaj</th><th className={s.num}>Cena</th></tr>
-            </thead>
-            <tbody>
-              {sales.houses.map((x) => {
-                const w = where(x, area);
-                return (
-                  <tr key={x.id}>
-                    <td>{dateShort(x.d)}</td>
-                    <td className={s.place}>{w.place}{w.extra ? <small>{w.extra}</small> : null}</td>
-                    <td>{describe(x)}</td>
-                    <td className={`${s.num} ${s.strong}`}>{eur(x.p ?? 0)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <SaleTable sales={sales.houses} place={area.kind === 'reg' ? 'ob' : 'none'} />
         ) : (
           <p className={s.lead}>GURS od leta 2007 {inArea} ni vpisal tržne prodaje hiše s ceno.</p>
         )}

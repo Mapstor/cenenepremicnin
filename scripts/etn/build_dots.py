@@ -11,7 +11,7 @@ Output: public/data/map/base.svg            borders and outline, referenced by <
 
 Layers: homes (apartments + houses, two colours), land, business. Counts are every recorded
 sale of that type (CLAUDE.md, ETN rules); a sale with no coordinates is counted but not drawn.
-Dots are grouped by contract month so the page can bring them in month by month. Each group is
+Each drawn sale is one point [lon, lat, id, type, MMDD, price, market]; the browser draws them with MapLibre.
 one SVG path of tiny segments with relative moves; round caps draw the dots. Coordinates are in
 the 1000-wide map space at 0.1 unit (about 25 m).
 
@@ -20,6 +20,8 @@ Usage: python3 scripts/etn/build_dots.py
 import glob, gzip, json, os, re, sys
 
 from pyproj import Transformer
+from shapely.geometry import mapping, shape
+from shapely.ops import unary_union
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -113,22 +115,41 @@ def main():
                 names.setdefault(s['ob'].upper(), s['ob'])
 
     gj = json.load(open(os.path.join(ROOT, 'src/data/geo/obcine-boundaries.geojson'), encoding='utf-8'))
-    obcine, region_pts, outlines = [], {}, {}
+    obcine, region_pts, outlines, shapes = [], {}, {}, []
     for feat in gj['features']:
         up = feat['properties']['NAZIV'].upper()
         r = reg.get(up) or reg.get(up.replace(' - ', '-'))
         pts = list(ring_points(feat['geometry']))
         name = names.get(up, title(up))
-        obcine.append({'n': name, 'r': r, 'b': bbox(pts)})
+        g = shape(feat['geometry'])
+        lb = [round(v, 4) for v in g.bounds]  # lon/lat box for the interactive map
+        obcine.append({'n': name, 'r': r, 'b': bbox(pts), 'bb': lb})
+        shapes.append((name, r, g))
         region_pts.setdefault(r, []).extend(pts)
         outlines[name] = outline_path(feat['geometry'])
-    json.dump(outlines, open(os.path.join(ROOT, 'src/data/geo/obcine-paths.json'), 'w', encoding='utf-8'),
-              ensure_ascii=False, separators=(',', ':'))
     obcine.sort(key=lambda o: o['n'])
+
+    # Municipality and region outlines for the interactive map (lon/lat, about 100 m precision).
+    def rounded(geom):
+        return json.loads(json.dumps(mapping(geom)), parse_float=lambda v: round(float(v), 4))
+    feats, region_geoms = [], {}
+    for name, r, g in shapes:
+        gs = g.simplify(0.0008, preserve_topology=True)
+        feats.append({'type': 'Feature', 'properties': {'kind': 'ob', 'n': name, 'r': r}, 'geometry': rounded(gs)})
+        region_geoms.setdefault(r, []).append(g)
+    region_bb = {}
+    for r, gs in region_geoms.items():
+        u = unary_union([x.buffer(0) for x in gs]).simplify(0.0008, preserve_topology=True)
+        region_bb[r] = [round(v, 4) for v in u.bounds]
+        feats.append({'type': 'Feature', 'properties': {'kind': 'reg', 'n': r}, 'geometry': rounded(u)})
+    json.dump({'type': 'FeatureCollection', 'features': feats},
+              open(os.path.join(OUT, 'areas.geojson'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+
     index = {
         'years': sorted(years),
         'obcine': obcine,
         'regions': {r: bbox(p) for r, p in region_pts.items()},
+        'regionsBB': region_bb,
     }
     json.dump(index, open(os.path.join(OUT, 'index.json'), 'w', encoding='utf-8'), ensure_ascii=False,
               separators=(',', ':'))
@@ -143,7 +164,7 @@ def main():
     summary = {}
     for y, sales in years.items():
         for layer, types in LAYERS.items():
-            groups = {t: [[] for _ in range(12)] for t in types}
+            pts = []
             reg_n, ob_n, n, drawn = {}, {}, {t: 0 for t in types}, 0
             for s in sales:
                 if s['t'] not in types:
@@ -152,13 +173,16 @@ def main():
                 reg_n[s['reg']] = reg_n.get(s['reg'], 0) + 1
                 ob_n[s['ob']] = ob_n.get(s['ob'], 0) + 1
                 if s['ll']:
-                    groups[s['t']][int(s['d'][5:7]) - 1].append(xy10(*s['ll']))
+                    # [lon, lat, sale id, type index, month-day (MMDD), price in € (0 if none), market 1/0]
+                    pts.append([round(s['ll'][1], 5), round(s['ll'][0], 5), s['id'], types.index(s['t']),
+                                int(s['d'][5:7]) * 100 + int(s['d'][8:10]), int(round(s['p'] or 0)), 1 if s['m'] else 0])
                     drawn += 1
             data = {
                 'y': y, 'layer': layer, 'n': sum(n.values()), 'drawn': drawn, 'types': n,
                 'last': max((s['d'] for s in sales), default=None),
                 'reg': reg_n, 'ob': ob_n,
-                'dots': {t: [dots_path(g) for g in groups[t]] for t in types},
+                'kinds': list(types),
+                'pts': pts,
             }
             path = os.path.join(OUT, f'{y}-{layer}.json')
             json.dump(data, open(path, 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))

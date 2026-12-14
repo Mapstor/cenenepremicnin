@@ -7,8 +7,6 @@ import { Sale, loadMeta, loadYear } from '@/lib/etn';
 import type { Layer, LayerSummary } from '@/lib/home';
 import { LAYERS } from '@/lib/home';
 import { obcinaSlug, regionSlug } from '@/lib/fmt';
-import geo from '@/data/geo/slovenia.json';
-import outlines from '@/data/geo/obcine-paths.json';
 
 /**
  * Own median €/m² for apartments, last 12 months, at least 10 sales. Switched on by Marko on
@@ -18,6 +16,7 @@ import outlines from '@/data/geo/obcine-paths.json';
 export const SHOW_OWN_MEDIANS = true;
 
 type Box = [number, number, number, number];
+type BBox = [number, number, number, number]; // lon/lat: west, south, east, north
 export type AreaKind = 'reg' | 'ob';
 export interface Area {
   kind: AreaKind;
@@ -25,27 +24,25 @@ export interface Area {
   slug: string;
   region: string;
   box: Box;
-  outline: string;
+  bb: BBox;
 }
 
 const MAP_DIR = path.join(process.cwd(), 'public/data/map');
-const index: { years: number[]; obcine: { n: string; r: string; b: Box }[]; regions: Record<string, Box> } =
+const index: { years: number[]; obcine: { n: string; r: string; b: Box; bb: BBox }[]; regions: Record<string, Box>; regionsBB: Record<string, BBox> } =
   JSON.parse(fs.readFileSync(path.join(MAP_DIR, 'index.json'), 'utf8'));
-const regionPaths = (geo as unknown as { regions: Record<string, string> }).regions;
-const obPaths = outlines as Record<string, string>;
 
 export const REGIONS = ['Osrednjeslovenska', 'Podravska', 'Savinjska', 'Gorenjska', 'Obalno-kraška',
   'Jugovzhodna Slovenija', 'Pomurska', 'Goriška', 'Koroška', 'Zasavska', 'Posavska', 'Primorsko-notranjska'];
 
 export function municipalities(): Area[] {
   return index.obcine.map((o) => ({
-    kind: 'ob', name: o.n, slug: obcinaSlug(o.n), region: o.r, box: o.b, outline: obPaths[o.n] ?? '',
+    kind: 'ob', name: o.n, slug: obcinaSlug(o.n), region: o.r, box: o.b, bb: o.bb,
   }));
 }
 
 export function regions(): Area[] {
   return REGIONS.map((r) => ({
-    kind: 'reg', name: r, slug: regionSlug(r), region: r, box: index.regions[r], outline: regionPaths[r] ?? '',
+    kind: 'reg', name: r, slug: regionSlug(r), region: r, box: index.regions[r], bb: index.regionsBB[r],
   }));
 }
 
@@ -61,7 +58,7 @@ function summary(y: number, layer: Layer): LayerSummary {
   let s = summaries.get(key);
   if (!s) {
     const raw = JSON.parse(fs.readFileSync(path.join(MAP_DIR, `${key}.json`), 'utf8'));
-    delete raw.dots;
+    delete raw.pts;
     s = raw as LayerSummary;
     summaries.set(key, s);
   }
@@ -97,7 +94,7 @@ export function municipalityCounts(y: number, layer: Layer = 'homes'): Record<st
 
 // Sales files, newest year first, loaded once per build worker.
 const loaded = new Map<number, Sale[]>();
-function salesOf(y: number): Sale[] {
+export function salesOf(y: number): Sale[] {
   let s = loaded.get(y);
   if (!s) {
     s = loadYear(y).sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : b.id - a.id));
@@ -144,4 +141,18 @@ export function areaSales(a: Area, nApt = 15, nHouse = 8): AreaSales {
     }
   }
   return { apartments, houses, median };
+}
+
+/** A sale worth listing as "latest": market apartment or house sale with a price. */
+export const listable = (s: Sale) => s.m && (s.t === 'stanovanje' || s.t === 'hisa') && !!s.p && s.p > 0;
+
+/** Newest `n` sales matching `pred`, by contract date, going back year by year. */
+export function latestSales(pred: (s: Sale) => boolean, n: number): Sale[] {
+  const out: Sale[] = [];
+  for (const y of [...index.years].reverse()) {
+    for (const s of salesOf(y)) {
+      if (pred(s)) { out.push(s); if (out.length >= n) return out; }
+    }
+  }
+  return out;
 }

@@ -1,6 +1,6 @@
 /* Homepage, look G "Vse pike" (picked 12 Dec 2026). Ink #1b2130, apartments #203a8f, houses #e0502a. */
 .page { background: #eef0f3; color: #1b2130; padding-bottom: 48px; }
-.page a { color: #1b2130; text-decoration-color: #e0502a; text-underline-offset: 3px; }
+.page a { color: #1b2130; text-decoration: underline; text-decoration-color: #e0502a; text-underline-offset: 3px; }
 .page a:hover { color: #c43d18; }
 .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -9,15 +9,15 @@
 .lead { margin: 0 0 18px; font-size: 16px; line-height: 1.5; color: #4a5263; }
 
 /* Map and panel */
-/* Map and the side column share one grid cell, so the section grows if the column is taller than the map. */
-.hero { display: grid; max-width: 1280px; margin: 0 auto; overflow: hidden; scroll-margin-top: 8px; }
-.side { grid-area: 1 / 1; align-self: start; justify-self: start; position: relative; z-index: 1; width: 340px; margin: 24px; display: flex; flex-direction: column; gap: 10px; }
-.map { grid-area: 1 / 1; display: block; width: 100%; height: auto; aspect-ratio: 1350 / 690; }
-.month { animation: dotsIn 0.5s ease-out both; }
-@keyframes dotsIn { from { opacity: 0; } to { opacity: 1; } }
+/* Full-width map with the side column floating over its left edge (stacked under it on phones). */
+.hero { position: relative; scroll-margin-top: 8px; }
+.mapBox { position: relative; height: clamp(540px, 78vh, 880px); background: #eef0f3; }
+.map { position: absolute; inset: 0; }
+.mapWait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; color: #4a5263; font-size: 15px; }
+.side { position: absolute; z-index: 2; top: 20px; left: max(20px, calc((100vw - 1280px) / 2 + 20px)); width: 340px; max-height: calc(100% - 40px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.meta { margin: 10px 0 0; font-size: 15px; color: #4a5263; line-height: 1.45; }
 .panel { box-sizing: border-box; background: #fff; border: 1px solid #d3d8e0; padding: 22px 22px 18px; }
 .h1 { margin: 0; font-size: 31px; line-height: 1.08; font-weight: 800; }
-.meta { margin: 10px 0 0; font-size: 15px; color: #4a5263; }
 .meta b { color: #1b2130; }
 .search { display: flex; gap: 6px; margin-top: 16px; }
 .search input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border: 2px solid #1b2130; border-radius: 0; background: #fff; color: #111; }
@@ -65,14 +65,13 @@
 .upd { margin: 0; font-size: 16px; line-height: 1.6; color: #4a5263; max-width: 860px; }
 
 @media (max-width: 860px) {
-  .side { grid-area: 2 / 1; width: auto; margin: 12px 16px 0; justify-self: stretch; }
+  .mapBox { height: 62vh; min-height: 380px; }
+  .side { position: static; width: auto; max-height: none; overflow: visible; margin: 12px 16px 0; }
   .h1 { font-size: 28px; }
-  .map { width: 129.8%; margin-left: -29.8%; }
   .regs, .two { grid-template-columns: minmax(0, 1fr); }
   .reg { grid-template-columns: 150px minmax(0, 1fr) 56px; }
   .h2 { font-size: 27px; }
 }
-@media (prefers-reduced-motion: reduce) { .month { animation: none; } }
 
 /* Region and municipality pages */
 .crumbs { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 14px; padding-bottom: 2px; font-size: 14px; color: #4a5263; }
@@ -100,9 +99,46 @@
   .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; }
   .tbl tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; border-bottom: 1px solid #e3e6ec; }
   .tbl td { padding: 0; border: 0; }
-  .tbl td:nth-child(1) { grid-column: 1 / -1; font-size: 13px; }
+  .tbl td:nth-child(1) { grid-column: 1 / -1; font-size: 13px; white-space: normal; }
+  .tbl td { min-width: 0; overflow-wrap: anywhere; }
   .tbl td:nth-child(2) { grid-column: 1; }
   .tbl td:nth-child(3) { grid-column: 1; font-size: 14px; color: #4a5263; }
   .tbl td.num { grid-column: 2; grid-row: 2; }
   .tbl td.num + td.num { grid-row: 3; }
+}
+
+/* Clickable sale rows: the address link covers the whole row. */
+.row { position: relative; }
+.row:hover td { background: #f5f6f9; }
+.rowlink { color: #1b2130; text-decoration: underline; text-decoration-color: #e0502a; text-underline-offset: 3px; }
+.rowlink::after { content: ''; position: absolute; inset: 0; }
+.sub { display: block; font-weight: 600; font-size: 13px; color: #4a5263; }
+.tblc { font-size: 14px; }
+.tblc td { padding: 7px 10px; }
+.regs2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 40px; }
+.rhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 0 0 8px; }
+.rhead h3 { margin: 0; font-size: 21px; font-weight: 800; }
+.rhead span { font-size: 14px; color: #4a5263; }
+@media (max-width: 860px) {
+  .regs2 { grid-template-columns: minmax(0, 1fr); }
+  .tblc td:nth-child(2) { grid-column: 1; }
+}
+
+/* Sale page */
+.h1big { margin: 0 0 8px; font-size: 38px; line-height: 1.1; font-weight: 800; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.fact { background: #fff; border: 1px solid #d3d8e0; padding: 14px 16px; }
+.fact span { display: block; font-size: 13px; color: #4a5263; }
+.fact b { display: block; font-size: 24px; font-weight: 800; margin-top: 2px; }
+.fact small { display: block; font-size: 13px; color: #4a5263; margin-top: 4px; line-height: 1.35; }
+.dl { list-style: none; margin: 0 0 14px; padding: 0; background: #fff; border: 1px solid #d3d8e0; }
+.dl li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; border-bottom: 1px solid #e3e6ec; font-size: 15px; }
+.dl li span { color: #4a5263; }
+.dl li b { text-align: right; }
+@media (max-width: 860px) {
+  .h1big { font-size: 28px; }
+  .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fact b { font-size: 20px; }
+  .dl li { flex-direction: column; gap: 2px; }
+  .dl li b { text-align: left; }
 }

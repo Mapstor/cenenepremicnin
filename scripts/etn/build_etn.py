@@ -36,7 +36,13 @@ TYPE = {"1": "hisa", "2": "stanovanje", "3": "parkirno", "4": "garaza", "5": "po
 PRIORITY = ["stanovanje", "hisa", "poslovni", "kmetijski", "garaza", "parkirno", "pomozni", "drugo"]
 # Generic words stay lower case after the first word (Novo mesto, Nova vas, Lenart v Slovenskih goricah).
 LOWER = {"ulica", "cesta", "pot", "trg", "pod", "na", "ob", "v", "pri", "nad", "in", "za", "pred", "med", "s", "z",
-         "do", "od", "mesto", "vas", "goricah", "gorice", "naselje", "breg", "hrib", "dol", "polje"}
+         "do", "od", "mesto", "vas", "goricah", "gorice", "naselje", "breg", "hrib", "dol", "polje",
+         "steza", "nabrežje", "drevored", "brigade", "brigad", "bataljona", "divizije", "korpusa", "odreda",
+         "heroja", "talcev", "borcev", "prvoborcev", "osvoboditve", "revolucije", "proletarskih", "narodnega",
+         "ljudske", "zmage", "svobode", "upora",
+         # month names in street names such as "Cesta 1. maja", "Ulica 4. julija"
+         "januarja", "februarja", "marca", "aprila", "maja", "junija", "julija", "avgusta", "septembra",
+         "oktobra", "novembra", "decembra"}
 
 
 def date(s):

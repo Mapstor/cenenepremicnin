@@ -13,6 +13,11 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  // Sale pages and the popup endpoint read the ETN sales files at request time.
+  outputFileTracingIncludes: {
+    '/prodaja/[leto]/[id]': ['./src/data/etn/**/*', './public/data/map/index.json'],
+    '/api/prodaje': ['./src/data/etn/**/*', './public/data/map/index.json'],
+  },
   async redirects() {
     return [
       ...gone.map((source) => ({ source, destination: '/', permanent: true })),

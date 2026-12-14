@@ -1,16 +1,17 @@
 import type { Metadata } from 'next';
 import s from './home.module.css';
-import { dateShort, describe, eur, placeName } from '@/lib/etn';
+import { dateShort } from '@/lib/etn';
 import { getHomeData } from '@/lib/home';
-import { MapHero, RegionList, SalesMapProvider, YearBars } from '@/components/home/SalesMap';
-import { grp } from '@/lib/fmt';
+import { MapHero, SalesMapProvider, YearBars } from '@/components/home/SalesMap';
+import SaleTable from '@/components/sale/SaleTable';
+import { grp, regionSlug } from '@/lib/fmt';
 
 export const dynamic = 'force-static';
 
 export const metadata: Metadata = {
-  title: 'Cene nepremičnin: zemljevid vseh prodaj v Sloveniji od leta 2007',
+  title: { absolute: 'Cene nepremičnin: zadnje prodaje stanovanj in hiš v Sloveniji na zemljevidu' },
   description:
-    'Zemljevid vseh vpisanih prodaj stanovanj, hiš, zemljišč in poslovnih prostorov v Sloveniji od leta 2007, po podatkih Geodetske uprave RS. Po letih, regijah in občinah.',
+    'Zadnje prodaje stanovanj, hiš, zemljišč in poslovnih prostorov v Sloveniji na interaktivnem zemljevidu, po podatkih Geodetske uprave RS. Cene, prodaje po regijah in občinah ter vse prodaje od leta 2007.',
   alternates: { canonical: '/' },
 };
 
@@ -23,42 +24,53 @@ export default function HomePage() {
     <div className={s.page}>
       <SalesMapProvider initial={d.initial} years={d.years} yearTotals={d.yearTotals} newestContract={d.newestContract}>
         <MapHero
-          title="Vse prodaje nepremičnin v Sloveniji od leta 2007"
-          meta={<><b>{grp(d.totalSales)}</b> vpisanih prodaj · podatki GURS z dne {exportDate}</>}
+          title="Zadnje prodaje nepremičnin v Sloveniji"
+          meta={
+            <>
+              Vse prodaje, ki jih vpiše Geodetska uprava RS, na zemljevidu. Zadnji izvoz GURS: <b>{exportDate}</b>, zadnja
+              pogodba v njem {dateShort(d.newestContract)}. Starejša leta, vse do 2007 ({grp(d.totalSales)} prodaj), izberete
+              spodaj.
+            </>
+          }
         />
-        <RegionList />
+
+        <section className={`${s.wrap} ${s.sec}`}>
+          <h2 className={s.h2}>Zadnje vpisane prodaje</h2>
+          <p className={s.lead}>
+            Najnovejše tržne prodaje stanovanj in hiš v izvozu GURS z dne {exportDate}. Kliknite prodajo za vse podatke. Nove
+            prodaje dodamo, ko GURS objavi nov izvoz.
+          </p>
+          <SaleTable sales={d.recent} />
+        </section>
+
+        <section id="regije" className={`${s.wrap} ${s.sec}`}>
+          <h2 className={s.h2}>Zadnje prodaje po regijah</h2>
+          <p className={s.lead}>Pet najnovejših tržnih prodaj stanovanj in hiš v vsaki od 12 statističnih regij.</p>
+          <div className={s.regs2}>
+            {d.byRegion.map((r) => (
+              <div key={r.name}>
+                <div className={s.rhead}>
+                  <h3><a href={`/regije/${regionSlug(r.name)}`}>{r.name}</a></h3>
+                  <span>{newestYear}: {grp(r.n)} vpisanih prodaj stanovanj in hiš</span>
+                </div>
+                <SaleTable sales={r.sales} compact />
+              </div>
+            ))}
+          </div>
+        </section>
+
         <section className={`${s.wrap} ${s.sec} ${s.two}`}>
           <YearBars />
           <div>
-            <h2 className={s.h2}>Nazadnje vpisane</h2>
-            <p className={s.lead}>
-              Zadnje prodaje stanovanj in hiš v izvozu GURS z dne {exportDate}. To niso prodaje v živo: seznam se
-              osveži, ko GURS objavi nov izvoz.
+            <h2 className={s.h2}>Kdaj pridejo nove prodaje</h2>
+            <p className={s.upd}>
+              Prodajalci morajo prodajo sporočiti GURS do 15. v naslednjem mesecu, GURS pa podatke objavlja v izvozih. Ko izide
+              nov izvoz, posodobimo zemljevid in sezname. Zadnji izvoz je z dne {exportDate}; zadnji tedni pred njim so zato
+              še nepopolni. <a href="/o-podatkih">Kako štejemo prodaje</a>.
             </p>
-            <ol className={s.recent}>
-              {d.recent.map((sale) => (
-                <li key={sale.id}>
-                  <span>{dateShort(sale.d)}</span>
-                  <span className={s.rplace}>
-                    {placeName(sale)}
-                    <small>{describe(sale)}</small>
-                  </span>
-                  <b>{eur(sale.p ?? 0)}</b>
-                </li>
-              ))}
-            </ol>
           </div>
         </section>
       </SalesMapProvider>
-      <section className={`${s.wrap} ${s.sec}`}>
-        <h2 className={s.h2}>Kdaj pridejo nove prodaje</h2>
-        <p className={s.upd}>
-          Podatke posodobimo, ko Geodetska uprava RS objavi nov izvoz Evidence trga nepremičnin. Zadnji izvoz je z dne{' '}
-          {exportDate}; zadnja pogodba v njem je z dne {dateShort(d.newestContract)}. Zadnji tedni so še nepopolni, ker
-          prodajalci prodajo sporočijo do 15. v naslednjem mesecu, zato je leto {newestYear} na zemljevidu in v
-          številkah še nepopolno.
-        </p>
-      </section>
     </div>
   );
 }
