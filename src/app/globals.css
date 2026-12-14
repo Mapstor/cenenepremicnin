@@ -14,7 +14,7 @@
 .maplibregl-popup .maplibregl-popup-close-button { font-size: 20px; width: 28px; height: 28px; }
 .maplibregl-ctrl.maplibregl-ctrl-group button { width: 36px; height: 36px; }
 .cn-nav { display: flex; gap: 6px 22px; font-size: 16px; font-weight: 700; overflow-x: auto; scrollbar-width: none; }
-.cn-nav a { color: #fff; text-decoration: none; white-space: nowrap; padding: 4px 0; }
+.cn-nav a { color: #fff; text-decoration: none; white-space: nowrap; padding: 11px 0; }
 @media (max-width: 520px) {
   .cn-nav { gap: 18px; font-size: 15px; width: 100%; }
   .cn-nav .cn-nav-map { display: none; }
@@ -24,3 +24,4 @@
 .cn-pop a b { color: #203a8f; }
 /* Keyboard focus, visible on every control (design pass 14 Dec 2026). */
 a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, [role='option']:focus-visible { outline: 3px solid #e0502a; outline-offset: 2px; }
+.cn-foot-links a, .cn-foot-links button { display: inline-block; padding: 10px 0 !important; } /* button has inline padding: 0 */

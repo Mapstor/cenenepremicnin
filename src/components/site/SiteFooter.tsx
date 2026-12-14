@@ -14,7 +14,7 @@ export default function SiteFooter() {
         <p style={{ margin: '8px 0 0' }}>
           © {year} Cene Nepremičnin, Marko Visic, Moving Data Systems d.o.o., Smolnik 62, 2342 Ruše
         </p>
-        <p style={{ margin: '8px 0 0', display: 'flex', flexWrap: 'wrap', gap: '4px 18px' }}>
+        <p className="cn-foot-links" style={{ margin: '8px 0 0', display: 'flex', flexWrap: 'wrap', gap: '0 18px' }}>
           <a href="/statistika">Statistika</a>
           <a href="/lestvice">Lestvice</a>
           <a href="/o-podatkih">O podatkih</a>
