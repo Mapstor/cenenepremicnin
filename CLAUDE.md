@@ -3,7 +3,9 @@
 > **Dec 2026 redesign (branch `redesign-b`):** look G "Vse pike" (see DESIGN.md). Leaflet, Recharts,
 > rankings, /prodaje, /lokacija and the old aggregate pipeline are gone; the structure below is partly
 > historical. Current pages: `/`, `/regije/[slug]` (12), `/statistika/[slug]` (212 municipalities),
-> info pages. Data: `scripts/etn/` → `src/data/etn/` and `public/data/map/`.
+> `/prodaja/[leto]/[id]`, `/statistika` and `/lestvice` + 2 rankings (rebuilt 14 Dec 2026 from
+> `src/lib/rankings.ts`), info pages. Address search: `/api/naslov` + `src/data/addr/`.
+> Data: `scripts/etn/` → `src/data/etn/`, `src/data/addr/` and `public/data/map/`.
 
 ## Project Overview
 
@@ -693,6 +695,7 @@ npm run dev
 # Process data (run manually when GURS publishes a new ETN export; see scripts/etn/README.md)
 python3 scripts/etn/build_etn.py raw src/data/etn scripts/build-regions.ts
 python3 scripts/etn/build_dots.py
+python3 scripts/etn/build_addr.py
 
 # Build for production
 npm run build

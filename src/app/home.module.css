@@ -12,7 +12,7 @@
 /* Full-width map with the side column floating over its left edge (stacked under it on phones). */
 .hero { position: relative; scroll-margin-top: 8px; }
 .mapBox { position: relative; height: clamp(540px, 78vh, 880px); background: #eef0f3; }
-.map { position: absolute; inset: 0; }
+.mapBox > .map { position: absolute; inset: 0; } /* beats .maplibregl-map { position: relative }, whatever the CSS order */
 .mapWait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; color: #4a5263; font-size: 15px; }
 .side { position: absolute; z-index: 2; top: 20px; left: max(20px, calc((100vw - 1280px) / 2 + 20px)); width: 340px; max-height: calc(100% - 40px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .meta { margin: 10px 0 0; font-size: 15px; color: #4a5263; line-height: 1.45; }
@@ -171,3 +171,95 @@
 .rnum { color: #203a8f; }
 
 .muted { display: block; font-size: 13px; font-weight: 400; color: #4a5263; }
+
+/* Address search (14 Dec 2026): suggestions, phone info sheet, street results. */
+.combo { position: relative; flex: 1; min-width: 0; display: flex; }
+.combo input { width: 100%; }
+.sugs { position: absolute; z-index: 20; top: 100%; left: 0; right: -80px; margin: 2px 0 0; padding: 0; list-style: none; background: #fff; border: 2px solid #1b2130; box-shadow: 0 10px 24px rgba(27, 33, 48, 0.18); max-height: 340px; overflow: auto; }
+.sugs li { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #e3e6ec; line-height: 1.3; }
+.sugs li:last-child { border-bottom: 0; }
+.sugs li b { display: block; font-size: 15px; }
+.sugs li span { display: block; font-size: 13px; color: #4a5263; }
+.sugs li[aria-selected='true'], .sugs li:hover { background: #eef2fb; }
+.sheet { position: absolute; z-index: 5; left: 8px; right: 8px; bottom: 8px; max-height: 58%; overflow: auto; overscroll-behavior: contain; background: #fff; border: 1px solid #d3d8e0; border-top: 5px solid #203a8f; box-shadow: 0 -6px 24px rgba(27, 33, 48, 0.2); padding: 12px 44px 10px 14px; }
+.sheet[hidden] { display: none; }
+.sheet :global(.cn-pop) { max-height: none; font-size: 15px; }
+.sheetX { position: absolute; top: 4px; right: 4px; width: 40px; height: 40px; border: 0; background: none; font-size: 28px; line-height: 1; color: #1b2130; cursor: pointer; }
+.addr { padding-top: 40px; scroll-margin-top: 8px; }
+.more { margin-top: 12px; font: inherit; font-weight: 700; font-size: 15px; padding: 10px 16px; min-height: 44px; border: 2px solid #203a8f; background: #fff; color: #203a8f; cursor: pointer; }
+.more:hover { background: #203a8f; color: #fff; }
+@media (max-width: 860px) {
+  .sugs { right: -86px; }
+  .addr { padding-top: 32px; }
+}
+
+/* Statistics and rankings pages (14 Dec 2026). */
+.top { padding-top: 28px; }
+.bars { display: flex; gap: 4px; align-items: flex-end; overflow-x: auto; padding: 8px 0 4px; margin-bottom: 18px; }
+.bar { flex: 1 0 34px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-height: 196px; }
+.bar span { width: 100%; border-radius: 3px 3px 0 0; height: calc(var(--f) * 150px); }
+.bar b { font-size: 11px; font-weight: 700; color: #1b2130; writing-mode: vertical-rl; transform: rotate(180deg); }
+.bar i { font-style: normal; font-size: 12px; font-weight: 700; color: #4a5263; }
+.bar em { font-style: normal; color: #9aa2b1; font-weight: 700; padding-bottom: 6px; }
+.rank td.rk { font-weight: 800; color: #203a8f; font-size: 17px; width: 36px; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.card { background: #fff; border: 1px solid #d3d8e0; border-top: 5px solid #203a8f; padding: 18px 20px; }
+.card h2 { margin: 0 0 6px; font-size: 23px; line-height: 1.15; font-weight: 800; }
+.card p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; color: #4a5263; }
+.card ol { margin: 0 0 12px; padding-left: 22px; font-size: 15px; line-height: 1.45; }
+.card ol li { padding: 3px 0; }
+.card ol b { color: #203a8f; }
+.go { font-weight: 800; }
+.cols3 { list-style: none; margin: 0; padding: 0; columns: 3; column-gap: 28px; }
+.cols3 li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #d3d8e0; break-inside: avoid; font-size: 15px; }
+.cols3 li span { font-weight: 700; color: #203a8f; white-space: nowrap; }
+.cols3 li span.na { color: #9aa2b1; font-weight: 400; }
+.note { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: #4a5263; max-width: 860px; }
+.tblwrap { overflow-x: auto; }
+.tblnum { width: 100%; border-collapse: collapse; font-size: 15px; background: #fff; border: 1px solid #d3d8e0; }
+.tblnum th { text-align: right; font-size: 13px; font-weight: 700; padding: 9px 10px; background: #203a8f; color: #fff; white-space: nowrap; }
+.tblnum th:first-child, .tblnum td:first-child { text-align: left; }
+.tblnum td { text-align: right; padding: 8px 10px; border-bottom: 1px solid #e3e6ec; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tblnum td.l, .tblnum th.l { text-align: left; white-space: normal; }
+.tblnum tr:hover td { background: #f5f6f9; }
+.tblnum .na { color: #9aa2b1; }
+@media (max-width: 860px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .cols3 { columns: 1; }
+  .rank tr { grid-template-columns: 30px minmax(0, 1fr) auto; }
+  .rank td.rk { grid-row: 1 / span 3; grid-column: 1; }
+  .rank td:nth-child(2), .rank td:nth-child(3) { grid-column: 2; }
+  .rank td:nth-child(4) { grid-column: 2; font-size: 13px; color: #4a5263; }
+  .rank td.num { grid-column: 3; grid-row: 1 / span 2; }
+  .tblnum { font-size: 14px; }
+  .tblnum th, .tblnum td { padding: 7px 7px; }
+}
+@media (min-width: 861px) and (max-width: 1100px) { .cols3 { columns: 2; } }
+.ranklist { margin: 0; padding: 0; list-style: none; counter-reset: rk; }
+.ranklist li { counter-increment: rk; display: flex; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid #d3d8e0; font-size: 16px; }
+.ranklist li::before { content: counter(rk); width: 26px; font-weight: 800; color: #203a8f; }
+.ranklist li a { flex: 1; font-weight: 600; }
+.ranklist li span { font-weight: 800; color: #c43d18; white-space: nowrap; }
+.na { color: #9aa2b1; }
+
+/* Design pass (14 Dec 2026): phone tables and charts. */
+.hint { margin: 6px 0 0; font-size: 13px; color: #4a5263; }
+@media (max-width: 860px) {
+  .hs { display: none; }
+  .tbl td.nochg { display: none; }
+  .tbl tr.me { background: #fff3ee; }
+  .tbl tr.me td { background: none; }
+  .bars { gap: 2px; }
+  .bar { flex: 1 1 0; min-width: 0; min-height: 160px; }
+  .bar span { height: calc(var(--f) * 100px); }
+  .tblnum th { white-space: normal; vertical-align: bottom; }
+  .tblnum td { font-size: 13px; padding: 7px 5px; }
+  .bar b { font-size: 10px; }
+  .bar i { font-size: 9px; letter-spacing: -0.3px; }
+  .cent { display: none; }
+  .bar i::before { content: '\2019'; }
+}
+@media (pointer: coarse) {
+  .tools button, .year select { min-height: 44px; }
+  .focus button { min-height: 44px; }
+}
