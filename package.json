@@ -4,9 +4,10 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "bash scripts/data/prepare.sh && next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "data:gurs-date": "python3 scripts/etn/fetch_gurs.py --date"
   },
   "dependencies": {
     "@fontsource/schibsted-grotesk": "^5.3.1",

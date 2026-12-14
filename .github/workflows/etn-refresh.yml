@@ -1,0 +1,68 @@
+name: ETN refresh
+
+# Daily: when GURS has published a newer ETN sales export, point data-version.json at it and
+# push. The push deploys production on Vercel; the build (scripts/data/prepare.sh) downloads the
+# export from GURS, rebuilds the data and checks it (scripts/etn/gate.py). If the check fails the
+# build fails and the live site stays as it was. This job then waits for the live site to show
+# the new export date, runs the Android phone check, and opens an issue if anything went wrong.
+
+on:
+  schedule:
+    - cron: "43 5 * * *"   # GURS writes its exports around 04:00-05:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency: etn-refresh
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare export dates
+        id: cmp
+        run: |
+          set -euo pipefail
+          gurs=$(python3 scripts/etn/fetch_gurs.py --date)
+          ours=$(jq -r .export data-version.json)
+          echo "GURS export: $gurs   site wants: $ours"
+          echo "gurs=$gurs" >> "$GITHUB_OUTPUT"
+          if [[ "$gurs" > "$ours" ]]; then echo "new=1" >> "$GITHUB_OUTPUT"; fi
+      - name: Point the site at the new export
+        if: steps.cmp.outputs.new == '1'
+        run: |
+          set -euo pipefail
+          jq --arg d "${{ steps.cmp.outputs.gurs }}" '.export = $d' data-version.json > v.json && mv v.json data-version.json
+          # Vercel deploys a push only when the author is a GitHub user with access to the project.
+          git -c user.name="Marko Visic" -c user.email="marko.visic7@gmail.com" commit -am "Data: GURS ETN export ${{ steps.cmp.outputs.gurs }}"
+          git push
+      - name: Wait for the live site
+        if: steps.cmp.outputs.new == '1'
+        id: live
+        run: |
+          d="${{ steps.cmp.outputs.gurs }}"
+          shown="$((10#${d:8:2})). $((10#${d:5:2})). ${d:0:4}"
+          for i in $(seq 1 60); do
+            if curl -fsS https://www.cenenepremicnin.com/ | sed 's/<[^>]*>//g; s/&nbsp;/ /g; s/\xc2\xa0/ /g' | grep -q "Zadnji izvoz GURS: $shown"; then
+              echo "live site shows export $shown"; echo "ok=1" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            sleep 60
+          done
+          echo "live site still does not show export $shown after an hour"
+      - name: Phone check
+        if: steps.live.outputs.ok == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run devices.yml -f url=https://www.cenenepremicnin.com -f ios=false
+      - name: Report a failed refresh
+        if: steps.cmp.outputs.new == '1' && steps.live.outputs.ok != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --title "Data refresh to GURS export ${{ steps.cmp.outputs.gurs }} did not go live" \
+            --body "data-version.json now points at ${{ steps.cmp.outputs.gurs }}, but www.cenenepremicnin.com still shows the old export after an hour. Check the production build log on Vercel: scripts/data/prepare.sh prints why (GURS download, build or the gate in scripts/etn/gate.py). The previous data stays live until a build passes."
