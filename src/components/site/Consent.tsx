@@ -1,13 +1,14 @@
 'use client';
-// Cookie banner and Google Analytics 4. GA loads only after "Sprejmi"; nothing is sent before.
+// Cookie banner, Google Analytics 4 and Microsoft Clarity. Both load only after "Sprejmi"; nothing is sent before.
 // The choice lives in localStorage ("cn-consent": "granted" | "denied").
 import { useEffect, useState } from 'react';
 
 const GA_ID = 'G-Q5XBQGQZ43';
+const CLARITY_ID = 'zsxr9tvnsf';
 const KEY = 'cn-consent';
 
 declare global {
-  interface Window { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void }
+  interface Window { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void; clarity?: ((...args: unknown[]) => void) & { q?: unknown[] } }
 }
 
 function read(): string | null {
@@ -17,7 +18,21 @@ function write(v: string) {
   try { window.localStorage.setItem(KEY, v); } catch { /* private mode: ask again next visit */ }
 }
 
+function loadClarity() {
+  if (!window.clarity) {
+    const c = function clarity() { (c.q = c.q || []).push(arguments); } as ((...args: unknown[]) => void) & { q?: unknown[] }; // eslint-disable-line prefer-rest-params
+    window.clarity = c;
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = `https://www.clarity.ms/tag/${CLARITY_ID}`;
+    document.head.appendChild(s);
+  }
+  // Consent signal Clarity needs for visitors from the EEA.
+  window.clarity!('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
+}
+
 function loadGa() {
+  loadClarity();
   if (window.gtag) { window.gtag('consent', 'update', { analytics_storage: 'granted' }); return; }
   window.dataLayer = window.dataLayer || [];
   window.gtag = function gtag() { window.dataLayer!.push(arguments); }; // eslint-disable-line prefer-rest-params
@@ -32,9 +47,10 @@ function loadGa() {
 
 function stopGa() {
   window.gtag?.('consent', 'update', { analytics_storage: 'denied' });
+  window.clarity?.('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });
   // Remove the GA cookies on this host and its parent domain.
   const host = window.location.hostname.replace(/^www\./, '');
-  document.cookie.split(';').map((c) => c.trim().split('=')[0]).filter((n) => n.startsWith('_ga')).forEach((n) => {
+  document.cookie.split(';').map((c) => c.trim().split('=')[0]).filter((n) => n.startsWith('_ga') || n === '_clck' || n === '_clsk').forEach((n) => {
     for (const d of ['', `; domain=${host}`, `; domain=.${host}`]) document.cookie = `${n}=; max-age=0; path=/${d}`;
   });
 }
@@ -68,7 +84,8 @@ export default function Consent() {
       }}
     >
       <p style={{ margin: 0 }}>
-        Obiske bi radi šteli z Google Analytics, ki v vašem brskalniku nastavi piškotke. Brez vaše privolitve se ne naloži.{' '}
+        Obiske bi radi šteli z Google Analytics in z Microsoft Clarity videli, kje se uporabniki na strani zatikajo. Oba
+        nastavita piškotke in se brez vaše privolitve ne naložita.{' '}
         <a href="/zasebnost" style={{ color: '#1b2130', textDecorationColor: '#e0502a' }}>Več o zasebnosti</a>
       </p>
       <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>

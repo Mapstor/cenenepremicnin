@@ -4,13 +4,13 @@ import ConsentLink from '@/components/site/ConsentLink';
 
 export const metadata: Metadata = {
   title: { absolute: 'Politika zasebnosti | Cene Nepremičnin' },
-  description: 'Katere podatke o obiskovalcih obdeluje stran Cene Nepremičnin, zakaj in kako lahko prekličete privolitev za piškotke.',
+  description: 'Katere podatke o obiskovalcih obdeluje stran Cene Nepremičnin (Google Analytics, Microsoft Clarity), zakaj in kako lahko prekličete privolitev za piškotke.',
   alternates: { canonical: '/zasebnost' },
 };
 
 export default function Page() {
   return (
-    <TextPage title="Politika zasebnosti" updated="13. 12. 2026">
+    <TextPage title="Politika zasebnosti" updated="14. 12. 2026">
       <p>
         Upravljavec strani cenenepremicnin.com je Moving Data Systems d.o.o., Smolnik 62, 2342 Ruše, Slovenija. Za vprašanja o
         zasebnosti pišite na <a href="mailto:info@cenenepremicnin.com">info@cenenepremicnin.com</a>.
@@ -19,7 +19,10 @@ export default function Page() {
       <h2>Na kratko</h2>
       <ul>
         <li>Za uporabo strani se ni treba prijaviti in ne zbiramo imen ali e-naslovov obiskovalcev.</li>
-        <li>Google Analytics se naloži šele, ko v pasici izberete »Sprejmi«. Če izberete »Zavrni«, analitika ne teče.</li>
+        <li>
+          Google Analytics in Microsoft Clarity se naložita šele, ko v pasici izberete »Sprejmi«. Če izberete »Zavrni«, analitika
+          ne teče.
+        </li>
         <li>Na strani trenutno ni oglasov.</li>
       </ul>
 
@@ -35,6 +38,13 @@ export default function Page() {
         Google v vašem brskalniku nastavi piškotke <code>_ga</code> in <code>_ga_…</code> ter zbira podatke o obisku, kot so
         ogledane strani, vrsta naprave in približna lokacija. Google lahko podatke obdeluje tudi v ZDA. Podatkov ne uporabljamo
         za oglaševanje.
+      </p>
+      <p>
+        Če privolite, uporabljamo tudi Microsoft Clarity (Microsoft Corporation), da vidimo, kako se strani uporabljajo: kam
+        uporabniki kliknejo, kako daleč se pomaknejo in kje se zatikajo. Clarity pri tem posname potek obiska (premike, klike in
+        pomike po strani), vnose v polja pa skrije. Nastavi piškotka <code>_clck</code> in <code>_clsk</code>. Podatke uporabljamo
+        samo za izboljšave strani. Več v{' '}
+        <a href="https://privacy.microsoft.com/sl-si/privacystatement" rel="noopener">Microsoftovi izjavi o zasebnosti</a>.
       </p>
       <p>
         Vašo izbiro (sprejmi ali zavrni) shranimo v vašem brskalniku, ne na našem strežniku. Privolitev lahko kadar koli
