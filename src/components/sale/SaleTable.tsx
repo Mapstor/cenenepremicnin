@@ -1,7 +1,7 @@
 // Table of sales; every row opens the sale's own page.
 import s from '@/app/home.module.css';
 import { Sale, dateShort, describe, eur, eurM2 } from '@/lib/etn';
-import { saleUrl } from '@/lib/sale';
+import { earlierLabel, saleUrl } from '@/lib/sale';
 
 export default function SaleTable(props: { sales: Sale[]; place?: 'ob' | 'reg' | 'none'; compact?: boolean }) {
   const place = props.place ?? 'ob';
@@ -21,8 +21,9 @@ export default function SaleTable(props: { sales: Sale[]; place?: 'ob' | 'reg' |
                 <a href={saleUrl(x)} className={s.rowlink}>{where}</a>
                 {extra ? <small>{extra}</small> : null}
                 {props.compact ? <small>{describe(x)}</small> : null}
+                {props.compact && earlierLabel(x) ? <small className={s.prev}>{earlierLabel(x)}</small> : null}
               </td>
-              {props.compact ? null : <td>{describe(x)}</td>}
+              {props.compact ? null : <td>{describe(x)}{earlierLabel(x) ? <small className={s.prev}>{earlierLabel(x)}</small> : null}</td>}
               <td className={`${s.num} ${s.strong}`}>
                 {eur(x.p ?? 0)}
                 {x.eurm2 ? <small className={s.sub}>{eurM2(x.eurm2)}</small> : null}

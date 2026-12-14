@@ -13,7 +13,7 @@ import type { Layer, LayerSummary } from '@/lib/home';
 import s from '@/app/home.module.css';
 import { NB, grp, obcinaSlug, shortDate } from '@/lib/fmt';
 
-type Pt = [number, number, number, number, number, number, number]; // lon, lat, id, kind, MMDD, price, market
+type Pt = [number, number, number, number, number, number, number, number]; // lon, lat, id, kind, MMDD, price, market, earlier sales of the property
 interface LayerFile extends LayerSummary {
   kinds: string[];
   pts: Pt[];
@@ -29,7 +29,9 @@ interface MapIndex {
   obcine: { n: string; r: string; bb: BBox }[];
   regionsBB: Record<string, BBox>;
 }
-interface SaleSummary { id: number; addr: string; desc: string }
+interface SaleSummary { id: number; addr: string; desc: string; prev: [string, number | null, number, boolean][] }
+type Geo = { type: 'Polygon' | 'MultiPolygon'; coordinates: number[][][] | number[][][][] };
+type AreaFeature = { properties: { kind: string; n: string }; geometry: Geo };
 
 const LAYER_INFO: Record<Layer, { button: string; noun: string; kinds: [string, string, string][] }> = {
   homes: { button: 'Stanovanja in hiše', noun: 'stanovanja in hiše', kinds: [['stanovanje', '#203a8f', 'stanovanje'], ['hisa', '#e0502a', 'hiša']] },
@@ -166,7 +168,7 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     const box = boxRef.current?.getBoundingClientRect();
     const side = sideRef.current?.getBoundingClientRect();
     const overlaps = !!box && !!side && side.top < box.bottom - 20 && side.bottom > box.top + 20 && side.right < box.left + box.width / 2;
-    return { top: 40, bottom: 40, right: 60, left: overlaps && box && side ? side.right - box.left + 30 : 40 };
+    return { top: 24, bottom: 24, right: 56, left: overlaps && box && side ? side.right - box.left + 24 : 24 };
   }, []);
 
   // Create the map once.
@@ -176,7 +178,8 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     const onFs = () => {
       // In full screen the map owns the wheel and one-finger drags, as on Google Maps.
       if (!map) return;
-      if (document.fullscreenElement) map.cooperativeGestures.disable(); else map.cooperativeGestures.enable();
+      if (document.fullscreenElement) map.cooperativeGestures.disable();
+      else if (window.matchMedia('(pointer: coarse)').matches) map.cooperativeGestures.enable();
     };
     (async () => {
       const lib = await import('maplibre-gl');
@@ -188,17 +191,22 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
         style: STYLE_URL,
         bounds: start,
         fitBoundsOptions: { padding: padding() },
-        maxBounds: [[7.5, 42.5], [21.5, 49.5]], // loose: the map must be able to sit right of the panel on wide screens
+        maxBounds: [[8.5, 43.2], [20.5, 48.8]], // loose: the map must be able to sit right of the panel on wide screens
         minZoom: 6.3,
         maxZoom: 18,
         dragRotate: false,
         pitchWithRotate: false,
         touchPitch: false,
-        cooperativeGestures: true,
+        // Mouse and trackpad zoom directly, as on Google Maps; on phones two fingers move the map so
+        // one finger still scrolls the page.
+        cooperativeGestures: window.matchMedia('(pointer: coarse)').matches,
+        renderWorldCopies: false,
         attributionControl: { compact: true, customAttribution: 'Prodaje: Geodetska uprava RS' },
         locale: LOCALE,
       });
       map.touchZoomRotate.disableRotation();
+      map.scrollZoom.setWheelZoomRate(1 / 300);
+      map.scrollZoom.setZoomRate(1 / 80);
       map.keyboard.disableRotation();
       map.addControl(new lib.NavigationControl({ showCompass: false }), 'top-right');
       map.addControl(new lib.FullscreenControl({ container: boxRef.current.parentElement ?? undefined }), 'top-right');
@@ -221,7 +229,6 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
         styled = true;
         window.clearTimeout(fallback);
         addLayers(map!);
-        setReady(true);
       });
       map.on('click', onClick);
       map.on('mousemove', (e) => {
@@ -234,34 +241,85 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const areasRef = useRef<AreaFeature[] | null>(null);
+  const baseFilter = useRef<unknown>(null);
+
   function addLayers(map: MlMap) {
-    if (!map.getSource('areas')) map.addSource('areas', { type: 'geojson', data: '/data/map/areas.geojson' });
-    if (!map.getSource('sales')) map.addSource('sales', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    map.addLayer({ id: 'ob-fill', type: 'fill', source: 'areas', filter: ['==', ['get', 'kind'], 'ob'], paint: { 'fill-color': '#000', 'fill-opacity': 0 } });
-    map.addLayer({
-      id: 'ob-line', type: 'line', source: 'areas', filter: ['==', ['get', 'kind'], 'ob'],
-      paint: { 'line-color': '#8a93a3', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.4, 12, 1.2], 'line-opacity': 0.6 },
-    });
-    map.addLayer({
-      id: 'reg-line', type: 'line', source: 'areas', filter: ['==', ['get', 'kind'], 'reg'],
-      paint: { 'line-color': '#1b2130', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 12, 2], 'line-opacity': 0.55 },
-    });
-    map.addLayer({
-      id: 'focus-line', type: 'line', source: 'areas', filter: focusFilter(live.current.focus),
-      paint: { 'line-color': '#1b2130', 'line-width': 3 },
-    });
-    map.addLayer({
-      id: 'sales', type: 'circle', source: 'sales',
-      paint: {
-        'circle-color': ['match', ['get', 'k'], 1, '#e0502a', ['match', ['get', 'L'], 'land', '#2c7a4b', 'business', '#7b3fa6', '#203a8f']],
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.7, 10, 2.8, 13, 4.5, 16, 7.5],
-        'circle-stroke-color': '#fff',
-        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 12, 1],
-        'circle-opacity': 0.88,
-      },
-    });
-    const f = live.current.file;
-    if (f) setSales(map, f, false);
+    const go = (feats: AreaFeature[]) => {
+      areasRef.current = feats;
+      if (!map.getSource('areas')) map.addSource('areas', { type: 'geojson', data: { type: 'FeatureCollection', features: feats } as never });
+      if (!map.getSource('sales')) map.addSource('sales', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      // Everything outside Slovenia is blanked out, labels of other countries included.
+      const slo = feats.find((f) => f.properties.kind === 'slo');
+      map.addSource('mask-out', { type: 'geojson', data: maskOf(slo ? [slo.geometry] : []) as never });
+      map.addLayer({ id: 'mask-out', type: 'fill', source: 'mask-out', paint: { 'fill-color': '#eef0f3', 'fill-opacity': 1 } });
+      // On a place page (or after a search) the rest of Slovenia is dimmed.
+      map.addSource('mask-area', { type: 'geojson', data: maskOf(focusGeos(live.current.focus)) as never });
+      map.addLayer({ id: 'mask-area', type: 'fill', source: 'mask-area', paint: { 'fill-color': '#eef0f3', 'fill-opacity': 0.78 } });
+      map.addLayer({ id: 'ob-fill', type: 'fill', source: 'areas', filter: ['==', ['get', 'kind'], 'ob'], paint: { 'fill-color': '#000', 'fill-opacity': 0 } });
+      map.addLayer({
+        id: 'ob-line', type: 'line', source: 'areas', filter: ['==', ['get', 'kind'], 'ob'],
+        paint: { 'line-color': '#7d8799', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.4, 12, 1.2], 'line-opacity': 0.6 },
+      });
+      map.addLayer({
+        id: 'reg-line', type: 'line', source: 'areas', filter: ['in', ['get', 'kind'], ['literal', ['reg', 'slo']]],
+        paint: { 'line-color': '#203a8f', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 1, 12, 2.4], 'line-opacity': 0.7 },
+      });
+      map.addLayer({
+        id: 'focus-line', type: 'line', source: 'areas', filter: focusFilter(live.current.focus),
+        paint: { 'line-color': '#e0502a', 'line-width': 3.5 },
+      });
+      map.addLayer({
+        id: 'sales', type: 'circle', source: 'sales',
+        paint: {
+          'circle-color': ['match', ['get', 'k'], 1, '#e0502a', ['match', ['get', 'L'], 'land', '#2c7a4b', 'business', '#7b3fa6', '#203a8f']],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.8, 10, 3, 13, 4.8, 16, 7.5],
+          'circle-stroke-color': '#fff',
+          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 12, 1],
+          'circle-opacity': 0.9,
+        },
+      });
+      baseFilter.current = withinFilter(live.current.focus);
+      map.setFilter('sales', baseFilter.current as never);
+      const f = live.current.file;
+      if (f) setSales(map, f, false);
+      setReady(true);
+    };
+    if (areasRef.current) go(areasRef.current);
+    else fetch('/data/map/areas.geojson').then((r) => r.json()).then((g) => go(g.features)).catch(() => go([]));
+  }
+
+  /** Outer ring of every polygon in the geometries. */
+  function outerRings(geos: Geo[]): number[][][] {
+    const rings: number[][][] = [];
+    for (const g of geos) {
+      if (g.type === 'Polygon') rings.push((g.coordinates as number[][][])[0]);
+      else for (const poly of g.coordinates as number[][][][]) rings.push(poly[0]);
+    }
+    return rings;
+  }
+  const signedArea = (r: number[][]) => r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + (q[0] - p[0]) * (q[1] + p[1]); }, 0);
+  /** A world-size polygon with the given places cut out. */
+  function maskOf(geos: Geo[]) {
+    if (!geos.length) return { type: 'FeatureCollection', features: [] };
+    const world = [[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]];
+    const holes = outerRings(geos).map((r) => (Math.sign(signedArea(r)) === Math.sign(signedArea(world)) ? [...r].reverse() : r));
+    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [world, ...holes] } };
+  }
+  function focusGeos(f: Focus | null): Geo[] {
+    if (!f || !areasRef.current) return [];
+    return areasRef.current.filter((a) => a.properties.kind === f.kind && a.properties.n === f.name).map((a) => a.geometry);
+  }
+  function withinFilter(f: Focus | null) {
+    const g = focusGeos(f);
+    if (!g.length) return null;
+    const polys: number[][][][] = [];
+    for (const x of g) {
+      if (x.type === 'Polygon') polys.push(x.coordinates as number[][][]);
+      else polys.push(...(x.coordinates as number[][][][]));
+    }
+    const multi = { type: 'MultiPolygon', coordinates: polys };
+    return ['within', multi];
   }
 
   function focusFilter(f: Focus | null) {
@@ -275,17 +333,19 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
       type: 'FeatureCollection',
       features: f.pts.map((p) => ({
         type: 'Feature' as const, id: p[2], geometry: { type: 'Point' as const, coordinates: [p[0], p[1]] },
-        properties: { id: p[2], k: p[3], md: p[4], mo: Math.floor(p[4] / 100), p: p[5], m: p[6], L: f.layer },
+        properties: { id: p[2], k: p[3], md: p[4], mo: Math.floor(p[4] / 100), p: p[5], m: p[6], h: p[7], L: f.layer },
       })),
     });
     // Bring the year in month by month.
-    if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { map.setFilter('sales', null); return; }
+    const base = baseFilter.current;
+    const withBase = (x: unknown) => (base ? ['all', base, x] : x) as never;
+    if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { map.setFilter('sales', (base ?? null) as never); return; }
     let mo = 0;
     const step = () => {
       mo += 1;
       if (!map.getLayer('sales')) return;
-      map.setFilter('sales', ['<=', ['get', 'mo'], mo]);
-      if (mo < 12) window.setTimeout(step, 110); else map.setFilter('sales', null);
+      map.setFilter('sales', withBase(['<=', ['get', 'mo'], mo]));
+      if (mo < 12) window.setTimeout(step, 110); else map.setFilter('sales', (base ?? null) as never);
     };
     step();
   }
@@ -300,7 +360,7 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     const body = el('div', { className: 'cn-pop' });
     if (hits.length) {
       const seen = new Set<number>();
-      const list = hits.map((h) => h.properties as { id: number; k: number; md: number; p: number; m: number; L: Layer })
+      const list = hits.map((h) => h.properties as { id: number; k: number; md: number; p: number; m: number; h: number; L: Layer })
         .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
         .sort((a, b) => b.md - a.md);
       const y = st.data.y;
@@ -308,11 +368,14 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
       const shown = list.slice(0, 6);
       if (list.length > 1) body.append(el('p', { className: 'cn-pop-h', textContent: `Prodaje na tem mestu v letu ${y}: ${list.length}` }));
       const rows = new Map<number, HTMLElement>();
+      const prevEls = new Map<number, HTMLElement>();
       for (const p of shown) {
         const a = el('a', { href: `/prodaja/${y}/${p.id}` });
         a.append(el('b', { textContent: p.p ? eurFmt(p.p) : 'brez cene' }), ` · ${kinds[p.k]?.[2] ?? ''} · ${mmdd(p.md, y)}`);
         const extra = el('span', { className: 'cn-pop-x', textContent: 'Nalagam naslov …' });
-        const row = el('div', { className: 'cn-pop-row' }, a, extra);
+        const prev = el('span', { className: 'cn-pop-h2', textContent: p.h ? `Prej prodano že ${p.h}× od leta 2007` : 'Prva prodaja te nepremičnine od leta 2007' });
+        const row = el('div', { className: 'cn-pop-row' }, a, extra, prev);
+        prevEls.set(p.id, prev);
         if (!p.m) row.append(el('span', { className: 'cn-pop-x', textContent: 'netržna prodaja' }));
         rows.set(p.id, extra);
         body.append(row);
@@ -320,7 +383,12 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
       if (list.length > shown.length) body.append(el('p', { className: 'cn-pop-x', textContent: `in še ${list.length - shown.length}; povečajte zemljevid` }));
       fetch(`/api/prodaje?leto=${y}&ids=${shown.map((p) => p.id).join(',')}`)
         .then((r) => r.json())
-        .then((arr: SaleSummary[]) => arr.forEach((x) => { const t = rows.get(x.id); if (t) t.textContent = [x.addr, x.desc].filter(Boolean).join(' · '); }))
+        .then((arr: SaleSummary[]) => arr.forEach((x) => {
+          const t = rows.get(x.id); if (t) t.textContent = [x.addr, x.desc].filter(Boolean).join(' · ');
+          const pv = prevEls.get(x.id);
+          // A price for a contract with many parts is not this property's price, so it is not shown.
+          if (pv && x.prev.length) pv.textContent = `Prej prodano: ${x.prev.map(([d, pr, n, odd]) => `${d.slice(0, 4)}${n > 1 ? ' (v pogodbi z več deli)' : pr ? ` za ${eurFmt(Math.round(pr))}${odd ? ' (nenavadna cena)' : ''}` : ''}`).join(', ')}`;
+        }))
         .catch(() => rows.forEach((t) => { t.textContent = ''; }));
     } else {
       const ob = map.queryRenderedFeatures(e.point, { layers: ['ob-fill'] })[0];
@@ -351,6 +419,10 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     const map = mapRef.current;
     if (!map || !ready) return;
     map.setFilter('focus-line', focusFilter(m.focus));
+    (map.getSource('mask-area') as GeoJSONSource | undefined)?.setData(maskOf(focusGeos(m.focus)) as never);
+    baseFilter.current = withinFilter(m.focus);
+    map.setFilter('sales', (baseFilter.current ?? null) as never);
+    popupRef.current?.remove();
     if (firstFocus.current) { firstFocus.current = false; return; }
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     map.fitBounds(m.focus?.bb ?? SLO_BB, { padding: padding(), duration: reduce ? 0 : 900 });

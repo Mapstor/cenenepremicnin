@@ -28,8 +28,8 @@ export default function HomePage() {
           meta={
             <>
               Vse prodaje, ki jih vpiše Geodetska uprava RS, na zemljevidu. Zadnji izvoz GURS: <b>{exportDate}</b>, zadnja
-              pogodba v njem {dateShort(d.newestContract)}. Starejša leta, vse do 2007 ({grp(d.totalSales)} prodaj), izberete
-              spodaj.
+              pogodba v njem <b>{dateShort(d.newestContract)}</b>. Leta {newestYear}: <b>{grp(d.initial.n)}</b> prodaj stanovanj in
+              hiš. Starejša leta, vse do 2007 (<b>{grp(d.totalSales)}</b> prodaj), izberete spodaj.
             </>
           }
         />
@@ -51,7 +51,7 @@ export default function HomePage() {
               <div key={r.name}>
                 <div className={s.rhead}>
                   <h3><a href={`/regije/${regionSlug(r.name)}`}>{r.name}</a></h3>
-                  <span>{newestYear}: {grp(r.n)} vpisanih prodaj stanovanj in hiš</span>
+                  <span>{newestYear}: <b>{grp(r.n)}</b> prodaj stanovanj in hiš</span>
                 </div>
                 <SaleTable sales={r.sales} compact />
               </div>

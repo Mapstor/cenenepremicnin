@@ -23,6 +23,9 @@ export interface SalePart {
   ko: string;
   kos: string;
   ll: [number, number] | null;
+  pid: string | null; // GURS cadastral community / building / part number
+  vat: number | null; // VAT rate %, when given
+  note: string | null; // GURS remark on the property
 }
 
 export interface SaleLand {
@@ -32,6 +35,9 @@ export interface SaleLand {
   ob: string;
   ko: string;
   ll: [number, number] | null;
+  pid: string | null; // cadastral community / plot number
+  pr: number | null; // plot price, when given separately
+  note: string | null;
 }
 
 export interface Sale {
@@ -51,6 +57,8 @@ export interface Sale {
   pkg: boolean;
   parts: SalePart[];
   land: SaleLand[];
+  /** Other sales of the same property since 2007: [date, id, price, market, parts in that contract], oldest first. */
+  h: [string, number, number | null, boolean, number][];
 }
 
 export interface EtnMeta {

@@ -56,3 +56,24 @@ export function noM2Reason(s: Sale): string {
   if (apt && apt.sh && apt.sh !== '1' && apt.sh !== '1/1') return 'Prodan je bil le delež stanovanja.';
   return 'Ta prodaja ne izpolnjuje pogojev za primerljivo ceno na m².';
 }
+
+/** Earlier sales of the same property (before this one), oldest first. */
+export const earlier = (s: Sale) => (s.h ?? []).filter(([d, id]) => d < s.d || (d === s.d && id < s.id));
+
+/** "Prej prodano 2× (2011, 2017)" or null. */
+export function earlierLabel(s: Sale): string | null {
+  const e = earlier(s);
+  if (!e.length) return null;
+  return `prej prodano ${e.length}× (${e.map(([d]) => d.slice(0, 4)).join(', ')})`;
+}
+
+/**
+ * A price that cannot be this property's own (below 150 or above 20.000 €/m² of its floor area):
+ * labelled, never removed (ETN rules). Only for contracts with this one property.
+ */
+export function oddPrice(price: number | null, area: number | null | undefined, parts: number): boolean {
+  if (!price || !area || parts !== 1) return false;
+  const v = price / area;
+  return v < 150 || v > 20000;
+}
+export const mainArea = (s: Sale) => s.parts[0]?.a ?? null;

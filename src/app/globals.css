@@ -86,3 +86,7 @@
 .maplibregl-popup-content { border-radius: 0; border: 1px solid #d3d8e0; padding: 12px 28px 10px 14px; box-shadow: 0 6px 20px rgba(27,33,48,.15); }
 .maplibregl-popup-close-button { font-size: 20px; width: 28px; height: 28px; }
 .maplibregl-ctrl-group button { width: 36px; height: 36px; }
+.cn-nav a { color: #fff; text-decoration: none; }
+.cn-nav a:hover { text-decoration: underline; text-decoration-color: #ffb199; text-underline-offset: 4px; }
+.cn-pop-h2 { display: block; margin-top: 2px; font-size: 13px; font-weight: 800; color: #c43d18; }
+.cn-pop a b { color: #203a8f; }

@@ -142,3 +142,32 @@
   .dl li { flex-direction: column; gap: 2px; }
   .dl li b { text-align: left; }
 }
+
+/* Colour pass (14 Dec 2026): blue #203a8f and orange #e0502a carry the key information. */
+.h2::after { content: ''; display: block; width: 56px; height: 5px; margin-top: 8px; border-radius: 3px; background: #e0502a; }
+.lead b, .upd b, .meta b { color: #203a8f; font-weight: 800; }
+.panel { border-top: 6px solid #203a8f; }
+.legend { border-left: 5px solid #e0502a; }
+.tools button[aria-pressed='true'] { background: #203a8f; border-color: #203a8f; }
+.tbl th { background: #203a8f; color: #fff; border-bottom: 0; }
+.tbl .strong { font-weight: 800; color: #1b2130; }
+.tbl .sub { color: #c43d18; font-weight: 700; }
+.prev { display: block; font-size: 13px; font-weight: 700; color: #c43d18; }
+.rhead { background: #203a8f; color: #fff; padding: 10px 14px; margin: 0; }
+.rhead h3 a, .page .rhead h3 a { color: #fff; text-decoration-color: #ffb199; }
+.rhead span { color: #dfe5f7; }
+.rhead span b { color: #fff; }
+.med { background: #fff3ee; border: 0; border-left: 5px solid #e0502a; padding: 10px 12px; margin-top: 12px; }
+.med b { color: #c43d18; font-size: 30px; }
+.fact { border-top: 5px solid #203a8f; }
+.fact:first-child { background: #203a8f; color: #fff; border-color: #203a8f; }
+.fact:first-child span, .fact:first-child small { color: #dfe5f7; }
+.fact:nth-child(3) { border-top-color: #e0502a; }
+.fact:nth-child(3) b { color: #c43d18; }
+.me td { background: #fff3ee; }
+.up2 { color: #1d7a43; }
+.down2 { color: #c43d18; }
+.oblist span { color: #203a8f; }
+.rnum { color: #203a8f; }
+
+.muted { display: block; font-size: 13px; font-weight: 400; color: #4a5263; }

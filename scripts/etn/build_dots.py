@@ -142,6 +142,9 @@ def main():
         u = unary_union([x.buffer(0) for x in gs]).simplify(0.0008, preserve_topology=True)
         region_bb[r] = [round(v, 4) for v in u.bounds]
         feats.append({'type': 'Feature', 'properties': {'kind': 'reg', 'n': r}, 'geometry': rounded(u)})
+    slo = unary_union([unary_union([x.buffer(0) for x in gs]) for gs in region_geoms.values()]).buffer(0.0005).buffer(-0.0005)
+    slo = slo.simplify(0.0008, preserve_topology=True)
+    feats.append({'type': 'Feature', 'properties': {'kind': 'slo', 'n': 'Slovenija'}, 'geometry': rounded(slo)})
     json.dump({'type': 'FeatureCollection', 'features': feats},
               open(os.path.join(OUT, 'areas.geojson'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 
@@ -173,9 +176,11 @@ def main():
                 reg_n[s['reg']] = reg_n.get(s['reg'], 0) + 1
                 ob_n[s['ob']] = ob_n.get(s['ob'], 0) + 1
                 if s['ll']:
-                    # [lon, lat, sale id, type index, month-day (MMDD), price in € (0 if none), market 1/0]
+                    # [lon, lat, sale id, type index, month-day (MMDD), price in € (0 if none), market 1/0,
+                    #  earlier sales of the same property since 2007]
+                    prev = sum(1 for h in s.get('h', []) if (h[0], h[1]) < (s['d'], s['id']))
                     pts.append([round(s['ll'][1], 5), round(s['ll'][0], 5), s['id'], types.index(s['t']),
-                                int(s['d'][5:7]) * 100 + int(s['d'][8:10]), int(round(s['p'] or 0)), 1 if s['m'] else 0])
+                                int(s['d'][5:7]) * 100 + int(s['d'][8:10]), int(round(s['p'] or 0)), 1 if s['m'] else 0, prev])
                     drawn += 1
             data = {
                 'y': y, 'layer': layer, 'n': sum(n.values()), 'drawn': drawn, 'types': n,

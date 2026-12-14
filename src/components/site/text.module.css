@@ -16,3 +16,6 @@
 .body td + td, .body th + th { text-align: right; }
 .box { background: #fff; border: 1px solid #d3d8e0; padding: 16px 20px; margin: 0 0 16px; }
 @media (max-width: 860px) { .h1 { font-size: 32px; } .body { font-size: 16px; } }
+.body h2::after { content: ''; display: block; width: 48px; height: 4px; margin-top: 6px; border-radius: 3px; background: #e0502a; }
+.body b { color: #203a8f; }
+.body th { background: #203a8f; color: #fff; border-bottom: 0; }

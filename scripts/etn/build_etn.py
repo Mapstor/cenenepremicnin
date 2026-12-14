@@ -180,6 +180,11 @@ def main(raw, out, regions_ts):
                 "fl": r["NADSTROPJE_DELA_STAVBE"].strip() or None,
                 "addr": address(r), "ob": r["OBCINA"].strip(), "ko": tc(r["IME_KO"]), "kos": r["SIFRA_KO"].strip(),
                 "ll": latlon(r["E_CENTROID"], r["N_CENTROID"]),
+                # GURS identity of the building part, to find other sales of the same property.
+                "pid": f"{r['SIFRA_KO'].strip()}/{r['STEVILKA_STAVBE'].strip()}/{r['STEVILKA_DELA_STAVBE'].strip()}"
+                if r["STEVILKA_STAVBE"].strip().isdigit() and r["STEVILKA_DELA_STAVBE"].strip().isdigit() else None,
+                "vat": num(r["STOPNJA_DDV_DELA_STAVBE"]),
+                "note": r["OPOMBE_O_NEPREMICNINI"].strip() or None,
             })
             if r["VRSTA_DELA_STAVBE"] in ("1", "2"):
                 verify[d.year][r["VRSTA_DELA_STAVBE"]] += 1
@@ -188,7 +193,10 @@ def main(raw, out, regions_ts):
             land.append({"v": r["VRSTA_ZEMLJISCA"], "a": num(r["POVRSINA_PARCELE"]),
                          "sh": r["PRODANI_DELEZ_PARCELE"].strip() or "1/1",
                          "ob": r["OBCINA"].strip(), "ko": tc(r["IME_KO"]), "kos": r["SIFRA_KO"].strip(),
-                         "ll": latlon(r["E_CENTROID"], r["N_CENTROID"])})
+                         "ll": latlon(r["E_CENTROID"], r["N_CENTROID"]),
+                         "pid": f"{r['SIFRA_KO'].strip()}/{r['PARCELNA_STEVILKA'].strip()}" if r["PARCELNA_STEVILKA"].strip() else None,
+                         "pr": num(r["POGODBENA_CENA_PARCELE"]),
+                         "note": r["OPOMBE_O_NEPREMICNINI"].strip() or None})
 
         if parts:
             parts.sort(key=lambda x: PRIORITY.index(x["t"]))
@@ -222,7 +230,40 @@ def main(raw, out, regions_ts):
             "eurm2": round(eurm2) if eurm2 else None, "pkg": package,
             "parts": parts, "land": land,
         })
+    link_history(sales)
     write_outputs(out, export, sales, verify, unmapped)
+
+
+def link_history(sales):
+    """Other sales of the same property, 2007 to now.
+
+    A property is the main building part (the apartment, house or other part that gives the sale its
+    type) by GURS's cadastral community / building / part number; for land-only sales it is the plot.
+    Each sale gets "h": [[date, id, price, market, parts in contract], ...] of the other sales, oldest first.
+    """
+    def keys(s):
+        main = [p["pid"] for p in s["parts"] if p["t"] == s["t"] and p["pid"]]
+        if main:
+            return set(main)
+        if not s["parts"]:
+            return {f"z:{l['pid']}" for l in s["land"] if l["pid"]}
+        return set()
+    by_key = defaultdict(list)
+    for s in sales:
+        for k in keys(s):
+            by_key[k].append(s)
+    linked = 0
+    for s in sales:
+        others = {}
+        for k in keys(s):
+            for o in by_key[k]:
+                if o["id"] != s["id"]:
+                    others[o["id"]] = o
+        # [date, id, price, market, parts and plots in that contract]: a price for many parts is not this property's price.
+        s["h"] = [[o["d"], o["id"], o["p"], o["m"], len(o["parts"]) + len(o["land"])]
+                  for o in sorted(others.values(), key=lambda o: (o["d"], o["id"]))][:30]
+        linked += bool(s["h"])
+    print("sales with another sale of the same property:", linked, "of", len(sales))
 
 
 def write_outputs(out, export, sales, verify, unmapped):
