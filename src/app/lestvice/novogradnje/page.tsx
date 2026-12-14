@@ -76,6 +76,14 @@ export default function NovogradnjePage() {
           Obali, kjer so vsa stanovanja dražja. Mediane novih stanovanj pokažemo pri vsaj 30 prodajah, rabljenih pri vsaj 1.000. V letih 2020–2022 je GURS večino
           prodaj označil kot tržne z neustreznimi podatki, zato teh cen ni. Pred letom 2009 GURS novogradenj skoraj ni označeval.
         </p>
+        <p className={s.note}>
+          <b>Številke so prenizke.</b> Geodetska uprava v{' '}
+          <a href="https://www.e-prostor.gov.si/fileadmin/Podrocja/Trg_vrednosti_nep/Trg_nepremicnin/Porocila_o_trgu_nepremicnin/2025/Letno_porocilo_za_leto_2025.pdf" rel="noopener">
+            poročilu o trgu nepremičnin za leto 2025
+          </a>{' '}
+          piše, da investitorji in prodajalci kljub zakonski obveznosti prodaj novogradenj pogosto ne sporočijo v evidenco, zato
+          zanesljivega podatka o številu prodanih novih stanovanj ni. Tabela kaže, kar je v evidenci; dejanskih prodaj je več.
+        </p>
       </section>
 
       <section className={`${s.wrap} ${s.sec}`} id="obcine">
