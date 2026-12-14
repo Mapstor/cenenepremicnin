@@ -4,11 +4,11 @@ export default function SiteHeader() {
     <header style={{ background: '#203a8f', color: '#fff' }}>
       <div
         style={{
-          maxWidth: 1232, margin: '0 auto', padding: '14px 24px', display: 'flex', flexWrap: 'wrap',
-          alignItems: 'center', justifyContent: 'space-between', gap: '10px 24px',
+          maxWidth: 1232, margin: '0 auto', padding: '6px 24px', display: 'flex', flexWrap: 'wrap',
+          alignItems: 'center', justifyContent: 'space-between', gap: '4px 24px',
         }}
       >
-        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, fontWeight: 800, fontSize: 22, textDecoration: 'none', color: '#fff' }}>
+        <a href="/" style={{ display: 'flex', alignItems: 'center', gap: 9, fontWeight: 800, fontSize: 22, textDecoration: 'none', color: '#fff', padding: '8px 0' }}>
           <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
             <circle cx="6" cy="7" r="3" fill="#fff" />
             <circle cx="15" cy="5" r="3" fill="#fff" />

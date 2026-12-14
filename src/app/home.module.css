@@ -75,7 +75,7 @@
 
 /* Region and municipality pages */
 .crumbs { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 14px; padding-bottom: 2px; font-size: 14px; color: #4a5263; }
-.crumbs > span:not(:last-child)::after { content: '/'; margin-left: 6px; color: #9aa2b1; }
+.crumbs > span:not(:last-child)::after { content: '/'; margin-left: 6px; color: #6b7385; }
 .oblist { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: 32px; }
 .oblist li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid #d3d8e0; break-inside: avoid; font-size: 15px; }
 .oblist span { font-weight: 700; }
@@ -200,7 +200,7 @@
 .bar span { width: 100%; border-radius: 3px 3px 0 0; height: calc(var(--f) * 150px); }
 .bar b { font-size: 11px; font-weight: 700; color: #1b2130; writing-mode: vertical-rl; transform: rotate(180deg); }
 .bar i { font-style: normal; font-size: 12px; font-weight: 700; color: #4a5263; }
-.bar em { font-style: normal; color: #9aa2b1; font-weight: 700; padding-bottom: 6px; }
+.bar em { font-style: normal; color: #6b7385; font-weight: 700; padding-bottom: 6px; }
 .rank td.rk { font-weight: 800; color: #203a8f; font-size: 17px; width: 36px; }
 .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .card { background: #fff; border: 1px solid #d3d8e0; border-top: 5px solid #203a8f; padding: 18px 20px; }
@@ -209,11 +209,11 @@
 .card ol { margin: 0 0 12px; padding-left: 22px; font-size: 15px; line-height: 1.45; }
 .card ol li { padding: 3px 0; }
 .card ol b { color: #203a8f; }
-.go { font-weight: 800; }
+.go { font-weight: 800; display: inline-block; padding: 12px 0; }
 .cols3 { list-style: none; margin: 0; padding: 0; columns: 3; column-gap: 28px; }
 .cols3 li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #d3d8e0; break-inside: avoid; font-size: 15px; }
 .cols3 li span { font-weight: 700; color: #203a8f; white-space: nowrap; }
-.cols3 li span.na { color: #9aa2b1; font-weight: 400; }
+.cols3 li span.na { color: #6b7385; font-weight: 400; }
 .note { margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: #4a5263; max-width: 860px; }
 .tblwrap { overflow-x: auto; }
 .tblnum { width: 100%; border-collapse: collapse; font-size: 15px; background: #fff; border: 1px solid #d3d8e0; }
@@ -222,7 +222,7 @@
 .tblnum td { text-align: right; padding: 8px 10px; border-bottom: 1px solid #e3e6ec; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tblnum td.l, .tblnum th.l { text-align: left; white-space: normal; }
 .tblnum tr:hover td { background: #f5f6f9; }
-.tblnum .na { color: #9aa2b1; }
+.tblnum .na { color: #6b7385; }
 @media (max-width: 860px) {
   .cards { grid-template-columns: minmax(0, 1fr); }
   .cols3 { columns: 1; }
@@ -240,7 +240,7 @@
 .ranklist li::before { content: counter(rk); width: 26px; font-weight: 800; color: #203a8f; }
 .ranklist li a { flex: 1; font-weight: 600; }
 .ranklist li span { font-weight: 800; color: #c43d18; white-space: nowrap; }
-.na { color: #9aa2b1; }
+.na { color: #6b7385; }
 
 /* Design pass (14 Dec 2026): phone tables and charts. */
 .hint { margin: 6px 0 0; font-size: 13px; color: #4a5263; }
@@ -263,3 +263,8 @@
   .tools button, .year select { min-height: 44px; }
   .focus button { min-height: 44px; }
 }
+
+/* Impeccable audit 14 Dec 2026: grey text at 4.5:1, list links as full-row tap targets. */
+.oblist li, .cols3 li { padding: 0; align-items: center; }
+.oblist li a, .cols3 li a { flex: 1; padding: 11px 0; }
+.crumbs a { display: inline-block; padding: 6px 0; }
