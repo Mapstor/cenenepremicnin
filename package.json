@@ -9,10 +9,12 @@
     "lint": "next lint"
   },
   "dependencies": {
+    "@fontsource/schibsted-grotesk": "^5.3.1",
     "@types/leaflet.markercluster": "^1.5.6",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
     "lucide-react": "^0.576.0",
+    "maplibre-gl": "^5.24.1",
     "next": "^15.5.12",
     "papaparse": "^5.5.3",
     "proj4": "^2.20.3",

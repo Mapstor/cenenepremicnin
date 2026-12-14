@@ -1,214 +1,76 @@
-'use client';
+import type { Metadata } from 'next';
+import s from './home.module.css';
+import { dateShort } from '@/lib/etn';
+import { getHomeData } from '@/lib/home';
+import { MapHero, SalesMapProvider, YearBars } from '@/components/home/SalesMap';
+import SaleTable from '@/components/sale/SaleTable';
+import { grp, regionSlug } from '@/lib/fmt';
 
-import { useState, useEffect } from 'react';
-import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { BarChart3, TrendingUp, Building, Trophy } from 'lucide-react';
-import InfoTooltip from '@/components/ui/InfoTooltip';
-import { STAT_EXPLANATIONS } from '@/lib/stat-explanations';
-import MapControls, { MapViewMode } from '@/components/map/MapControls';
-import TimeSlider from '@/components/map/TimeSlider';
-import RecentTransactions from '@/components/home/RecentTransactions';
-import RegionalPrices from '@/components/home/RegionalPrices';
-import TopMunicipalities from '@/components/home/TopMunicipalities';
-import PriceTrends from '@/components/home/PriceTrends';
-import NovogradnjeTeaser from '@/components/home/NovogradnjeTeaser';
-import SeoContent from '@/components/home/SeoContent';
-import ExploreCards from '@/components/home/ExploreCards';
-import EUComparison from '@/components/home/EUComparison';
-import { HomepageJsonLd, FAQSection, HOMEPAGE_FAQS } from '@/components/seo';
+export const dynamic = 'force-static';
 
-// Homepage stats interface
-interface HomepageStats {
-  statsYear: number;
-  ljubljanaStanovanja: {
-    medianaCenaM2: number;
-    povprecjeCenaM2: number;
-    stevilo: number;
-    trendYoY: number | null;
-  };
-  skupajTransakcij: number;
-  najdrazjaNepremicnina: {
-    cena: number;
-    tip: number;
-    tipNaziv: string;
-    obcina: string;
-    leto: number;
-  };
-  najdrazjeStanovanje: {
-    cena: number;
-    obcina: string;
-    leto: number;
-    povrsina: number;
-  };
-}
+export const metadata: Metadata = {
+  title: { absolute: 'Cene nepremičnin: zadnje prodaje stanovanj in hiš v Sloveniji na zemljevidu' },
+  description:
+    'Zadnje prodaje stanovanj, hiš, zemljišč in poslovnih prostorov v Sloveniji na interaktivnem zemljevidu, po podatkih Geodetske uprave RS. Cene, prodaje po regijah in občinah ter vse prodaje od leta 2007.',
+  alternates: { canonical: '/' },
+};
 
-// Dynamically import map (no SSR for Leaflet)
-const MapContainer = dynamic(() => import('@/components/map/MapContainer'), {
-  ssr: false,
-  loading: () => (
-    <div className="w-full h-[600px] bg-gray-100 flex items-center justify-center">
-      <div className="text-gray-500">Nalaganje zemljevida...</div>
-    </div>
-  ),
-});
-
-export default function Home() {
-  const [heatmapType, setHeatmapType] = useState<'ko' | 'obcine'>('obcine');
-  const [viewMode, setViewMode] = useState<MapViewMode>('heatmap');
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  const [stats, setStats] = useState<HomepageStats | null>(null);
-
-  useEffect(() => {
-    fetch('/data/homepage-stats.json')
-      .then((res) => res.json())
-      .then((data: HomepageStats) => setStats(data))
-      .catch(console.error);
-  }, []);
+export default function HomePage() {
+  const d = getHomeData();
+  const exportDate = dateShort(d.exportDate);
+  const newestYear = Number(d.newestContract.slice(0, 4));
 
   return (
-    <div className="flex flex-col">
-      {/* JSON-LD Structured Data */}
-      <HomepageJsonLd />
+    <div className={s.page}>
+      <SalesMapProvider initial={d.initial} years={d.years} yearTotals={d.yearTotals} newestContract={d.newestContract}>
+        <MapHero
+          title="Zadnje prodaje nepremičnin v Sloveniji"
+          meta={
+            <>
+              Vse prodaje, ki jih vpiše Geodetska uprava RS, na zemljevidu. Zadnji izvoz GURS: <b>{exportDate}</b>, zadnja
+              pogodba v njem <b>{dateShort(d.newestContract)}</b>. Leta {newestYear}: <b>{grp(d.initial.n)}</b> prodaj stanovanj in
+              hiš. Starejša leta, vse do 2007 (<b>{grp(d.totalSales)}</b> prodaj), izberete spodaj.
+            </>
+          }
+        />
 
-      {/* Hero section */}
-      <section className="bg-gradient-to-b from-emerald-50 to-white py-8 px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-3">
-            Cene nepremičnin v Sloveniji
-          </h1>
-          <p className="text-lg text-gray-600 max-w-2xl mb-6">
-            Raziskujte cene nepremičnin na interaktivnem zemljevidu. Podatki o{' '}
-            <strong>{stats ? stats.skupajTransakcij.toLocaleString('sl-SI') : '...'} prodajah</strong> od 2007 do {stats ? stats.statsYear : '...'} iz Geodetske
-            uprave RS.
+        <section className={`${s.wrap} ${s.sec}`}>
+          <h2 className={s.h2}>Zadnje vpisane prodaje</h2>
+          <p className={s.lead}>
+            Najnovejše tržne prodaje stanovanj in hiš v izvozu GURS z dne {exportDate}. Kliknite prodajo za vse podatke. Nove
+            prodaje dodamo, ko GURS objavi nov izvoz.
           </p>
+          <SaleTable sales={d.recent} />
+        </section>
 
-          {/* Quick stats - dynamically loaded */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:border-emerald-300 hover:shadow-md transition-all">
-              <Link href="/statistika/ljubljana">
-                <div className="flex items-center gap-2 text-emerald-600 mb-1">
-                  <Building className="w-4 h-4" />
-                  <span className="text-sm font-medium">Stanovanja LJ</span>
+        <section id="regije" className={`${s.wrap} ${s.sec}`}>
+          <h2 className={s.h2}>Zadnje prodaje po regijah</h2>
+          <p className={s.lead}>Pet najnovejših tržnih prodaj stanovanj in hiš v vsaki od 12 statističnih regij.</p>
+          <div className={s.regs2}>
+            {d.byRegion.map((r) => (
+              <div key={r.name}>
+                <div className={s.rhead}>
+                  <h3><a href={`/regije/${regionSlug(r.name)}`}>{r.name}</a></h3>
+                  <span>{newestYear}: <b>{grp(r.n)}</b> prodaj stanovanj in hiš</span>
                 </div>
-                <div className="text-2xl font-bold text-gray-900">
-                  {stats ? `${stats.ljubljanaStanovanja.medianaCenaM2.toLocaleString('sl-SI', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} €/m²` : '...'}
-                </div>
-              </Link>
-              <div className="text-sm text-gray-500 flex items-center">
-                {stats ? `mediana ${stats.statsYear} (${stats.ljubljanaStanovanja.stevilo.toLocaleString('sl-SI')} prodaj)` : 'nalaganje...'}
-                <InfoTooltip text={STAT_EXPLANATIONS.medianaPriceM2} />
+                <SaleTable sales={r.sales} compact />
               </div>
-              <div className="text-xs text-gray-400 mt-1">
-                {stats ? `povprečje: ${stats.ljubljanaStanovanja.povprecjeCenaM2.toLocaleString('sl-SI', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} €/m²` : ''}
-              </div>
-            </div>
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:border-emerald-300 hover:shadow-md transition-all">
-              <Link href="/statistika/ljubljana">
-                <div className="flex items-center gap-2 text-emerald-600 mb-1">
-                  <TrendingUp className="w-4 h-4" />
-                  <span className="text-sm font-medium">Letna rast LJ</span>
-                </div>
-                <div className="text-2xl font-bold text-gray-900">
-                  {stats && stats.ljubljanaStanovanja.trendYoY !== null
-                    ? `${stats.ljubljanaStanovanja.trendYoY >= 0 ? '+' : ''}${stats.ljubljanaStanovanja.trendYoY.toLocaleString('sl-SI', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`
-                    : '...'}
-                </div>
-              </Link>
-              <div className="text-sm text-gray-500 flex items-center">
-                {stats ? `stanovanja ${stats.statsYear - 1}→${stats.statsYear}` : 'nalaganje...'}
-                <InfoTooltip text={STAT_EXPLANATIONS.letniTrend} />
-              </div>
-            </div>
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:border-emerald-300 hover:shadow-md transition-all">
-              <Link href="/prodaje">
-                <div className="flex items-center gap-2 text-emerald-600 mb-1">
-                  <BarChart3 className="w-4 h-4" />
-                  <span className="text-sm font-medium">Transakcij</span>
-                </div>
-                <div className="text-2xl font-bold text-gray-900">
-                  {stats ? stats.skupajTransakcij.toLocaleString('sl-SI') : '...'}
-                </div>
-              </Link>
-              <div className="text-sm text-gray-500 flex items-center">
-                2007–{stats ? stats.statsYear : '...'}
-                <InfoTooltip text={STAT_EXPLANATIONS.transakcije} />
-              </div>
-            </div>
-            <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100 hover:border-emerald-300 hover:shadow-md transition-all">
-              <Link href="/lestvice/najdrazje-nepremicnine">
-                <div className="flex items-center gap-2 text-emerald-600 mb-1">
-                  <Trophy className="w-4 h-4" />
-                  <span className="text-sm font-medium">Najdražja</span>
-                </div>
-                <div className="text-2xl font-bold text-gray-900">
-                  {stats ? `${(stats.najdrazjaNepremicnina.cena / 1000000).toLocaleString('sl-SI', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M €` : '...'}
-                </div>
-              </Link>
-              <div className="text-sm text-gray-500">
-                {stats ? `rekord SLO (${stats.najdrazjaNepremicnina.leto})` : 'nalaganje...'}
-              </div>
-              <div className="text-xs text-gray-400 mt-1">
-                {stats ? `Stanovanje: ${(stats.najdrazjeStanovanje.cena / 1000000).toLocaleString('sl-SI', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} M € (LJ ${stats.najdrazjeStanovanje.leto})` : ''}
-              </div>
-            </div>
+            ))}
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Map section */}
-      <section className="relative">
-        <div className="relative w-full h-[600px]">
-          <MapContainer
-            showHeatmap={true}
-            heatmapType={heatmapType}
-            viewMode={viewMode}
-            selectedYear={selectedYear}
-            className="h-full"
-          />
-          <MapControls
-            heatmapType={heatmapType}
-            onHeatmapTypeChange={setHeatmapType}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-          />
-          <TimeSlider
-            selectedYear={selectedYear}
-            onChange={setSelectedYear}
-          />
-        </div>
-      </section>
-
-      {/* Recent transactions */}
-      <RecentTransactions />
-
-      {/* Regional prices */}
-      <RegionalPrices />
-
-      {/* Top municipalities */}
-      <TopMunicipalities />
-
-      {/* Price trends */}
-      <PriceTrends />
-
-      {/* Novogradnje teaser */}
-      <NovogradnjeTeaser />
-
-      {/* SEO content */}
-      <SeoContent />
-
-      {/* EU comparison */}
-      <EUComparison />
-
-      {/* Explore cards with real data previews */}
-      <ExploreCards />
-
-      {/* FAQ Section with Schema.org markup */}
-      <section className="py-8 px-4 sm:px-6 lg:px-8 bg-gray-50">
-        <div className="mx-auto max-w-7xl">
-          <FAQSection faqs={HOMEPAGE_FAQS} />
-        </div>
-      </section>
+        <section className={`${s.wrap} ${s.sec} ${s.two}`}>
+          <YearBars />
+          <div>
+            <h2 className={s.h2}>Kdaj pridejo nove prodaje</h2>
+            <p className={s.upd}>
+              Prodajalci morajo prodajo sporočiti GURS do 15. v naslednjem mesecu, GURS pa podatke objavlja v izvozih. Ko izide
+              nov izvoz, posodobimo zemljevid in sezname. Zadnji izvoz je z dne {exportDate}; zadnji tedni pred njim so zato
+              še nepopolni. <a href="/o-podatkih">Kako štejemo prodaje</a>.
+            </p>
+          </div>
+        </section>
+      </SalesMapProvider>
     </div>
   );
 }

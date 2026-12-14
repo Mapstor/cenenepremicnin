@@ -1,153 +1,17 @@
-import { MetadataRoute } from 'next';
-import fs from 'fs';
-import path from 'path';
+import type { MetadataRoute } from 'next';
+import { municipalities, regions } from '@/lib/area';
+import { loadMeta } from '@/lib/etn';
 
-interface MunicipalityData {
-  obcina: string;
-}
+const BASE = 'https://www.cenenepremicnin.com';
 
-// Convert obcina name to slug (matches logic in [slug]/page.tsx)
-function obcinaToSlug(obcina: string): string {
-  return obcina
-    .toLowerCase()
-    .replace(/č/g, 'c')
-    .replace(/š/g, 's')
-    .replace(/ž/g, 'z')
-    .replace(/\s+/g, '-');
-}
-
+// Data pages change when GURS publishes a new export, so that date is their last change.
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = 'https://cenenepremicnin.com';
-  const now = new Date();
-
-  // Static pages
-  const staticPages: MetadataRoute.Sitemap = [
-    {
-      url: baseUrl,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/statistika`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/lokacija`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/prodaje`,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/lestvice`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/lestvice/najdrazje-nepremicnine`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/lestvice/najdrazja-stanovanja`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/lestvice/najdrazje-hise`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/lestvice/najdrazja-cena-m2`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/lestvice/najdrazje-obcine`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/lestvice/najvecje-podrazitve`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/lestvice/najcenejsa-stanovanja-ljubljana`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/lestvice/novogradnje`,
-      lastModified: now,
-      changeFrequency: 'weekly',
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/o-nas`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/o-podatkih`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/kontakt`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.4,
-    },
-    {
-      url: `${baseUrl}/zasebnost`,
-      lastModified: now,
-      changeFrequency: 'yearly',
-      priority: 0.3,
-    },
-    {
-      url: `${baseUrl}/pogoji-uporabe`,
-      lastModified: now,
-      changeFrequency: 'yearly',
-      priority: 0.3,
-    },
+  const data = new Date(loadMeta().export_date);
+  const info = new Date('2026-12-13');
+  return [
+    { url: `${BASE}/`, lastModified: data },
+    ...regions().map((r) => ({ url: `${BASE}/regije/${r.slug}`, lastModified: data })),
+    ...municipalities().map((m) => ({ url: `${BASE}/statistika/${encodeURI(m.slug)}`, lastModified: data })),
+    ...['o-podatkih', 'o-nas', 'kontakt', 'zasebnost', 'pogoji-uporabe'].map((p) => ({ url: `${BASE}/${p}`, lastModified: info })),
   ];
-
-  // Dynamic municipality pages
-  let municipalityPages: MetadataRoute.Sitemap = [];
-
-  try {
-    const dataPath = path.join(process.cwd(), 'public', 'data', 'aggregated-obcine.json');
-    const data = JSON.parse(fs.readFileSync(dataPath, 'utf-8')) as MunicipalityData[];
-
-    municipalityPages = data.map((municipality) => ({
-      url: `${baseUrl}/statistika/${obcinaToSlug(municipality.obcina)}`,
-      lastModified: now,
-      changeFrequency: 'weekly' as const,
-      priority: 0.6,
-    }));
-  } catch (error) {
-    console.error('Error loading municipality data for sitemap:', error);
-  }
-
-  return [...staticPages, ...municipalityPages];
 }

@@ -1,0 +1,21 @@
+/* Info pages (o-nas, o-podatkih, kontakt, zasebnost, pogoji-uporabe), look G. */
+.page { background: #eef0f3; color: #1b2130; padding: 40px 0 56px; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 0 24px; }
+.h1 { margin: 0 0 8px; font-size: 40px; line-height: 1.08; font-weight: 800; }
+.date { margin: 0 0 28px; font-size: 15px; color: #4a5263; }
+.body { font-size: 17px; line-height: 1.65; }
+.body h2 { margin: 36px 0 8px; font-size: 26px; line-height: 1.15; font-weight: 800; }
+.body p, .body ul, .body ol { margin: 0 0 14px; }
+.body ul, .body ol { padding-left: 22px; }
+.body li { margin-bottom: 6px; }
+.body a { color: #1b2130; text-decoration-color: #e0502a; text-underline-offset: 3px; }
+.body a:hover { color: #c43d18; }
+.body table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d3d8e0; font-size: 15px; margin: 6px 0 16px; }
+.body th { text-align: left; padding: 9px 12px; border-bottom: 2px solid #1b2130; font-size: 13px; color: #4a5263; }
+.body td { padding: 8px 12px; border-bottom: 1px solid #e3e6ec; }
+.body td + td, .body th + th { text-align: right; }
+.box { background: #fff; border: 1px solid #d3d8e0; padding: 16px 20px; margin: 0 0 16px; }
+@media (max-width: 860px) { .h1 { font-size: 32px; } .body { font-size: 16px; } }
+.body h2::after { content: ''; display: block; width: 48px; height: 4px; margin-top: 6px; border-radius: 3px; background: #e0502a; }
+.body b { color: #203a8f; }
+.body th { background: #203a8f; color: #fff; border-bottom: 0; }

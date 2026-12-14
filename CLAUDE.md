@@ -1,5 +1,10 @@
 # CLAUDE.md – CeneNepremičnin.com
 
+> **Dec 2026 redesign (branch `redesign-b`):** look G "Vse pike" (see DESIGN.md). Leaflet, Recharts,
+> rankings, /prodaje, /lokacija and the old aggregate pipeline are gone; the structure below is partly
+> historical. Current pages: `/`, `/regije/[slug]` (12), `/statistika/[slug]` (212 municipalities),
+> info pages. Data: `scripts/etn/` → `src/data/etn/` and `public/data/map/`.
+
 ## Project Overview
 
 Interactive web application visualizing Slovenia's real estate market. Single-page map-first experience with heatmaps, transaction feeds, time-series animations, and local price analysis. Rankings, leaderboards, and article-style content pages for SEO.
@@ -227,19 +232,27 @@ Slovenia bounding box (WGS84): lat 45.42–46.88, lon 13.38–16.61
 
 ## ETN Data Filtering Rules
 
-### Include (for market analysis):
-- `TRZNOST_POSLA = 1` (Tržen posel)
-- `VRSTA_KUPOPRODAJNEGA_POSLA IN (1, 2)` (Prosti trg, Javna dražba)
-- `VRSTA_AKTA = 1` (Osnovna pogodba, ne aneksi)
-- Has valid E_CENTROID and N_CENTROID
-- Has PRODANA_UPORABNA_POVRSINA > 0
-- POGODBENA_CENA > 0
+Decided 11 Dec 2026; implemented in `scripts/etn/build_etn.py`, output in `src/data/etn/`
+(how to refresh: `scripts/etn/README.md`). The old rule `TRZNOST_POSLA = 1` only dropped
+55–67% of 2020–2024 contracts, because GURS marks most market sales from 2020 on as
+status 2 (tržen posel – neustrezni podatki). Do not bring it back.
 
-### Exclude:
-- `TRZNOST_POSLA IN (2,3,4,5)` – Netržni ali nepreverjeni posli
-- `VRSTA_KUPOPRODAJNEGA_POSLA IN (4,5,6,7,8)` – Med povezanimi, lizing, razlastitev
-- Transactions without coordinates or surface area
-- Extreme outliers: cena_m2 < 100 or cena_m2 > 20000 (for residential)
+- Merge all yearly export files and keep each `ID_POSLA` once (latest
+  `DATUM_ZADNJE_SPREMEMBE_POSLA`). A file's year is the recording year, not the contract year.
+- Base contracts only: `VRSTA_AKTA = 1`.
+- **Counts and totals:** every recorded sale. Checked: matches GURS's annual report within
+  about 2% for 2021–2024 (apartments and houses).
+- **Default sales list ("market"):** `TRZNOST_POSLA IN (1, 2, 4, 5)` and
+  `VRSTA_KUPOPRODAJNEGA_POSLA IN (1, 2)`. Everything else is shown labelled as non-market,
+  behind a filter.
+- **€/m²:** apartments only; market sales not flagged status 2; whole apartment sold (share
+  1/1); contract price not shared with other parts at one price. Houses show price, floor
+  area and land, no €/m².
+- No silent outlier deletion: a sale that looks wrong is labelled, not removed.
+- Own medians: changed 14 Dec 2026 (Marko: yes). Region and municipality pages show our median
+  €/m² for apartments (market, whole, own price; last 12 months; at least 10 sales), labelled as
+  our calculation, with the note that GURS's used-apartment medians run 3–8% higher.
+  Switch: `SHOW_OWN_MEDIANS` in `src/lib/area.ts`. No medians for houses.
 
 ### Property type mapping (for UI filters):
 ```typescript
@@ -677,15 +690,9 @@ NEXT_PUBLIC_RAPTIVE_SITE_ID=xxx
 # Development
 npm run dev
 
-# Process data (run manually when new ETN data arrives)
-npx tsx scripts/parse-etn.ts
-npx tsx scripts/parse-etn-zemljisca.ts
-npx tsx scripts/aggregate.ts
-npx tsx scripts/build-heatmap.ts
-npx tsx scripts/build-rankings.ts
-npx tsx scripts/build-novogradnje.ts
-npx tsx scripts/parse-sistat.ts
-npx tsx scripts/parse-eurostat.ts
+# Process data (run manually when GURS publishes a new ETN export; see scripts/etn/README.md)
+python3 scripts/etn/build_etn.py raw src/data/etn scripts/build-regions.ts
+python3 scripts/etn/build_dots.py
 
 # Build for production
 npm run build

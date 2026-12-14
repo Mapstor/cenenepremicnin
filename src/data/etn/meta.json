@@ -1,0 +1,133 @@
+{
+ "source": "Geodetska uprava RS, Evidenca trga nepremičnin (ETN), Javni geodetski podatki",
+ "export_date": "2026-11-21",
+ "generated": "2026-12-14T11:28:19+00:00",
+ "sales": 623827,
+ "market_sales": 543614,
+ "by_year": {
+  "2007": {
+   "all": 33385,
+   "market": 31808
+  },
+  "2008": {
+   "all": 27130,
+   "market": 25894
+  },
+  "2009": {
+   "all": 24634,
+   "market": 23368
+  },
+  "2010": {
+   "all": 30641,
+   "market": 28841
+  },
+  "2011": {
+   "all": 31835,
+   "market": 30043
+  },
+  "2012": {
+   "all": 31385,
+   "market": 29813
+  },
+  "2013": {
+   "all": 29023,
+   "market": 27233
+  },
+  "2014": {
+   "all": 29067,
+   "market": 27193
+  },
+  "2015": {
+   "all": 30442,
+   "market": 24715
+  },
+  "2016": {
+   "all": 34143,
+   "market": 27378
+  },
+  "2017": {
+   "all": 36827,
+   "market": 28530
+  },
+  "2018": {
+   "all": 35381,
+   "market": 28432
+  },
+  "2019": {
+   "all": 36712,
+   "market": 29453
+  },
+  "2020": {
+   "all": 32637,
+   "market": 26215
+  },
+  "2021": {
+   "all": 38157,
+   "market": 31571
+  },
+  "2022": {
+   "all": 35996,
+   "market": 28869
+  },
+  "2023": {
+   "all": 30830,
+   "market": 24977
+  },
+  "2024": {
+   "all": 25342,
+   "market": 20492
+  },
+  "2025": {
+   "all": 30112,
+   "market": 29028
+  },
+  "2026": {
+   "all": 20148,
+   "market": 19761
+  }
+ },
+ "newest_contract": "2026-11-03",
+ "gurs_check": {
+  "2021": {
+   "apartments": 11564,
+   "gurs_apartments": 11667,
+   "houses": 7127,
+   "gurs_houses": 7133,
+   "apt_pct": 99.1,
+   "house_pct": 99.9
+  },
+  "2022": {
+   "apartments": 10192,
+   "gurs_apartments": 10236,
+   "houses": 7033,
+   "gurs_houses": 7055,
+   "apt_pct": 99.6,
+   "house_pct": 99.7
+  },
+  "2023": {
+   "apartments": 8847,
+   "gurs_apartments": 8996,
+   "houses": 5574,
+   "gurs_houses": 5583,
+   "apt_pct": 98.3,
+   "house_pct": 99.8
+  },
+  "2024": {
+   "apartments": 7335,
+   "gurs_apartments": 7312,
+   "houses": 4747,
+   "gurs_houses": 4744,
+   "apt_pct": 100.3,
+   "house_pct": 100.1
+  },
+  "2025": {
+   "apartments": 8754,
+   "gurs_apartments": 8454,
+   "houses": 5697,
+   "gurs_houses": 5593,
+   "apt_pct": 103.5,
+   "house_pct": 101.9
+  }
+ },
+ "unmapped_municipalities": {}
+}

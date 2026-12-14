@@ -1,17 +1,16 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
-import Script from 'next/script'
+import '@fontsource/schibsted-grotesk/400.css'
+import '@fontsource/schibsted-grotesk/700.css'
+import '@fontsource/schibsted-grotesk/800.css'
 import './globals.css'
-import Header from '@/components/layout/Header'
-import Footer from '@/components/layout/Footer'
-import Providers from '@/components/Providers'
-
-const inter = Inter({ subsets: ['latin', 'latin-ext'] })
+import SiteHeader from '@/components/site/SiteHeader'
+import SiteFooter from '@/components/site/SiteFooter'
+import Consent from '@/components/site/Consent'
 
 export const metadata: Metadata = {
   title: 'Cene Nepremičnin | Interaktivni zemljevid cen nepremičnin v Sloveniji',
   description: 'Raziskujte cene nepremičnin v Sloveniji na interaktivnem zemljevidu. Podatki o prodajah stanovanj, hiš in zemljišč od 2007 do danes.',
-  metadataBase: new URL('https://cenenepremicnin.com'),
+  metadataBase: new URL('https://www.cenenepremicnin.com'),
   icons: {
     icon: '/icon.svg',
     apple: '/apple-icon.svg',
@@ -22,7 +21,6 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Cene Nepremičnin | Interaktivni zemljevid cen nepremičnin v Sloveniji',
     description: 'Raziskujte cene nepremičnin v Sloveniji na interaktivnem zemljevidu. Podatki o prodajah stanovanj, hiš in zemljišč od 2007 do danes.',
-    url: 'https://cenenepremicnin.com',
     siteName: 'Cene Nepremičnin',
     locale: 'sl_SI',
     type: 'website',
@@ -31,9 +29,6 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Cene Nepremičnin | Interaktivni zemljevid cen nepremičnin v Sloveniji',
     description: 'Raziskujte cene nepremičnin v Sloveniji na interaktivnem zemljevidu.',
-  },
-  alternates: {
-    canonical: 'https://cenenepremicnin.com',
   },
 }
 
@@ -47,27 +42,13 @@ export default function RootLayout({
       <head>
         <meta charSet="utf-8" />
       </head>
-      <body className={`${inter.className} flex flex-col min-h-screen`}>
-        {/* Google Analytics */}
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-Q5XBQGQZ43"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', 'G-Q5XBQGQZ43');
-          `}
-        </Script>
-        <Providers>
-          <Header />
-          <main className="flex-1">
-            {children}
-          </main>
-          <Footer />
-        </Providers>
+      <body className="flex flex-col min-h-screen" style={{ fontFamily: "'Schibsted Grotesk', system-ui, sans-serif" }}>
+        <SiteHeader />
+        <main className="flex-1">
+          {children}
+        </main>
+        <SiteFooter />
+        <Consent />
       </body>
     </html>
   )
