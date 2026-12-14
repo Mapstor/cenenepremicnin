@@ -12,7 +12,7 @@
 /* Full-width map with the side column floating over its left edge (stacked under it on phones). */
 .hero { position: relative; scroll-margin-top: 8px; }
 .mapBox { position: relative; height: clamp(540px, 78vh, 880px); background: #eef0f3; }
-.map { position: absolute; inset: 0; }
+.mapBox > .map { position: absolute; inset: 0; } /* beats .maplibregl-map { position: relative }, whatever the CSS order */
 .mapWait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; color: #4a5263; font-size: 15px; }
 .side { position: absolute; z-index: 2; top: 20px; left: max(20px, calc((100vw - 1280px) / 2 + 20px)); width: 340px; max-height: calc(100% - 40px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .meta { margin: 10px 0 0; font-size: 15px; color: #4a5263; line-height: 1.45; }
