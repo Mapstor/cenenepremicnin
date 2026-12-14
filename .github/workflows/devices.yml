@@ -33,7 +33,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Appium
         run: |
-          npm i -g appium@2
+          npm i -g appium@3
           appium driver install uiautomator2
           cd tests/devices && npm i --no-save webdriverio@9
       - name: Android emulator + Chrome
@@ -71,7 +71,7 @@ jobs:
           node-version: 22
       - name: Appium
         run: |
-          npm i -g appium@2
+          npm i -g appium@3
           appium driver install xcuitest
           cd tests/devices && npm i --no-save webdriverio@9
       - name: Simulator
