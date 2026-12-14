@@ -250,12 +250,12 @@
   .tbl tr.me { background: #fff3ee; }
   .tbl tr.me td { background: none; }
   .bars { gap: 2px; }
-  .bar { flex: 1 0 14px; min-height: 160px; }
+  .bar { flex: 1 1 0; min-width: 0; min-height: 160px; }
   .bar span { height: calc(var(--f) * 100px); }
   .tblnum th { white-space: normal; vertical-align: bottom; }
   .tblnum td { font-size: 13px; padding: 7px 5px; }
   .bar b { font-size: 10px; }
-  .bar i { font-size: 11px; }
+  .bar i { font-size: 9px; letter-spacing: -0.3px; }
   .cent { display: none; }
   .bar i::before { content: '\2019'; }
 }

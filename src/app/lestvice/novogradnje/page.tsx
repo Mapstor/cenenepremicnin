@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/lestvice/novogradnje' },
 };
 
-const pct = (v: number) => `${String(Math.round(v * 1000) / 10).replace('.', ',')} %`;
+const pct = (v: number) => `${new Intl.NumberFormat('sl-SI', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(v * 100)}\u00a0%`;
 
 export default function NovogradnjePage() {
   const meta = loadMeta();
