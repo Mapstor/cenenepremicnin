@@ -307,9 +307,10 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
       map.addSource('addr', { type: 'geojson', data: streetGeo(live.current.street) as never });
       map.addLayer({
         id: 'addr-pts', type: 'circle', source: 'addr',
+        layout: { 'circle-sort-key': ['case', ['get', 'hit'], 1, 0] }, // the searched house on top
         paint: {
           'circle-color': ['case', ['get', 'hit'], '#e0502a', '#ffffff'],
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 14, 7, 17, 10],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, ['case', ['get', 'hit'], 6, 4], 14, ['case', ['get', 'hit'], 10, 7], 17, ['case', ['get', 'hit'], 14, 10]],
           'circle-stroke-color': ['case', ['get', 'hit'], '#ffffff', '#e0502a'],
           'circle-stroke-width': 2.5,
         },
