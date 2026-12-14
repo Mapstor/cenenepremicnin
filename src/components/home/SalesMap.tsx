@@ -188,7 +188,7 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
         style: STYLE_URL,
         bounds: start,
         fitBoundsOptions: { padding: padding() },
-        maxBounds: [[11.8, 44.7], [18.2, 47.6]],
+        maxBounds: [[7.5, 42.5], [21.5, 49.5]], // loose: the map must be able to sit right of the panel on wide screens
         minZoom: 6.3,
         maxZoom: 18,
         dragRotate: false,
