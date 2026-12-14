@@ -15,7 +15,7 @@ const capabilities = platform === 'ios'
       platformName: 'iOS', browserName: 'Safari', 'appium:automationName': 'XCUITest',
       'appium:deviceName': process.env.IOS_DEVICE || 'iPhone 16', 'appium:platformVersion': process.env.IOS_VERSION,
       'appium:wdaLaunchTimeout': 300000, 'appium:newCommandTimeout': 300, 'appium:safariAllowPopups': false,
-      'appium:safariIgnoreFraudWarning': true,
+      'appium:safariIgnoreFraudWarning': true, 'appium:nativeWebTap': true,
     }
   : {
       platformName: 'Android', browserName: 'Chrome', 'appium:automationName': 'UiAutomator2',
@@ -52,12 +52,15 @@ async function tap(x, y) {
     await b.action('pointer', { parameters: { pointerType: 'touch' } }).move({ x: Math.round(x), y: Math.round(y), origin: 'viewport' }).down().pause(80).up().perform();
     return;
   }
-  // iOS: tap on the screen in native context; the web view's top-left gives the offset (points = CSS px).
-  await b.switchContext('NATIVE_APP');
-  const wv = await b.$('//XCUIElementTypeWebView');
-  const r = await b.getElementRect(wv.elementId);
-  await b.action('pointer', { parameters: { pointerType: 'touch' } }).move({ x: Math.round(r.x + x), y: Math.round(r.y + y) }).down().pause(80).up().perform();
-  await webContext();
+  // iOS: put a 2 px marker (pointer-events: none) at the spot and let Appium tap it natively
+  // (nativeWebTap), so the finger lands on whatever is under it. Appium works out the offset of
+  // Safari's bars and safe areas, which a hand-made offset got wrong by about one row.
+  await b.execute((px, py) => {
+    let m = document.getElementById('cn-tap');
+    if (!m) { m = document.createElement('div'); m.id = 'cn-tap'; document.body.append(m); }
+    m.style.cssText = `position:fixed;left:${px - 1}px;top:${py - 1}px;width:2px;height:2px;pointer-events:none;z-index:2147483647`;
+  }, x, y);
+  await (await b.$('#cn-tap')).click();
 }
 
 async function load(path, wait = 3000) {
@@ -90,6 +93,8 @@ try {
   await load('/?cn-debug=1', 9000);
   await b.execute(() => [...document.querySelectorAll('button')].find((x) => x.textContent === 'Zavrni')?.click());
   await check('map renders', async () => {
+    // The dots arrive after the base map; give a slow emulator up to 30 s.
+    await b.waitUntil(() => b.execute(() => !!window.__cnMap && window.__cnMap.queryRenderedFeatures({ layers: ['sales'] }).length > 100), { timeout: 30000 }).catch(() => {});
     const r = await b.execute(() => {
       const m = window.__cnMap;
       const c = document.querySelector('.maplibregl-canvas')?.getBoundingClientRect();
@@ -125,7 +130,7 @@ try {
       return { open: !!d && !d.hidden, text: d?.innerText.slice(0, 120) ?? '', left: q?.left, right: q?.right, top: q?.top, bottom: q?.bottom, vw: innerWidth, vh: innerHeight };
     });
     await shot('sheet');
-    const fits = r.open && r.left >= 0 && r.right <= r.vw + 1;
+    const fits = r.open && r.left >= 0 && r.right <= r.vw + 1 && /€/.test(r.text);
     return { ok: fits, tapped: p, ...r };
   });
 
@@ -152,7 +157,7 @@ try {
       rings: window.__cnMap.queryRenderedFeatures({ layers: ['addr-pts'] }).length,
     }));
     await shot('street');
-    return { ok: r.rows > 0 && r.rings > 0, sugs, ...r };
+    return { ok: r.rows > 0 && r.rings > 0 && r.h2.some((h) => h.includes('Maribor')), sugs, ...r };
   });
 } finally {
   fs.writeFileSync(`${out}/results-${platform}.json`, JSON.stringify(results, null, 1));
