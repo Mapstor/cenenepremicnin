@@ -23,7 +23,7 @@ const capabilities = platform === 'ios'
       'goog:chromeOptions': { args: ['--disable-fre', '--no-first-run', '--no-default-browser-check'] },
     };
 if (!capabilities['appium:platformVersion']) delete capabilities['appium:platformVersion'];
-capabilities['wdio:enableWebDriverBidi'] = false; // Appium speaks classic WebDriver only
+capabilities['wdio:enforceWebDriverClassic'] = true; // Appium speaks classic WebDriver only
 
 const results = [];
 async function check(name, fn) {
