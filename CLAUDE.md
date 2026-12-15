@@ -6,6 +6,8 @@
 > `/prodaja/[leto]/[id]`, `/statistika` and `/lestvice` + 2 rankings (rebuilt 14 Dec 2026 from
 > `src/lib/rankings.ts`), info pages. Address search: `/api/naslov` + `src/data/addr/`.
 > Data: `scripts/etn/` → `src/data/etn/`, `src/data/addr/` and `public/data/map/`.
+> Vercel project connected to GitHub on 15 Dec 2026: pushes to main deploy production when the
+> commit author is a GitHub user on the team (Marko's GitHub email); otherwise deploy via the API.
 
 ## Project Overview
 
