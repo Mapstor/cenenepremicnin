@@ -97,12 +97,36 @@ export default function Page() {
         3,5 %, hiše za 1,9 %), verjetno zato, ker so bile v novejšem izvozu vpisane še poznejše prodaje.
       </p>
 
-      <h2>Viri</h2>
+      <h2>Viri in licenca</h2>
       <ul>
-        <li>Geodetska uprava Republike Slovenije, Evidenca trga nepremičnin, 2007–{meta.newest_contract.slice(0, 4)}</li>
-        <li>Geodetska uprava Republike Slovenije, meje občin</li>
+        <li>
+          Geodetska uprava Republike Slovenije, Evidenca trga nepremičnin, kupoprodajni posli 2007–
+          {meta.newest_contract.slice(0, 4)}, stanje {dateShort(meta.export_date)} (
+          <a href="https://ipi.eprostor.gov.si/jgp/data" rel="noopener">Javni geodetski podatki</a>)
+        </li>
+        <li>Geodetska uprava Republike Slovenije, Register prostorskih enot, meje občin, 2026</li>
         <li>Statistični urad Republike Slovenije, statistične regije</li>
+        <li>Podlaga zemljevida: OpenFreeMap, © OpenMapTiles, © sodelavci OpenStreetMap</li>
       </ul>
+      <p>
+        Podatki Geodetske uprave RS so informacije javnega značaja in so na voljo pod licenco{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/deed.sl" rel="license noopener">Creative Commons Priznanje
+        avtorstva 4.0 (CC BY 4.0)</a>, ki dovoljuje tudi komercialno uporabo ob navedbi vira. Navedba vira na vsaki strani
+        (v nogi) obsega ustanovo, vrsto podatkov in datum stanja zbirke, kot zahtevajo{' '}
+        <a href="https://www.e-prostor.gov.si/fileadmin/struktura/EGP/preberi_me.pdf" rel="noopener">splošni pogoji
+        uporabe geodetskih podatkov</a>.
+      </p>
+      <p>
+        <b>Podatke smo spremenili.</b> Iz izvoza GURS smo izbrali osnovne pogodbe, združili letne datoteke, pretvorili
+        koordinate, povezali prodaje iste nepremičnine in izračunali cene na m² ter mediane po pravilih, opisanih zgoraj. Te
+        izračune smo naredili sami; GURS zanje ne odgovarja in strani ne podpira. Podatkov o pogodbenih strankah (kupcih in
+        prodajalcih) GURS ne objavlja in jih tudi mi nimamo.
+      </p>
+      <p>
+        GURS podatke daje na voljo takšne, kot so, in ne jamči za njihovo popolnost ali pravilnost. Enako velja za to stran: v
+        evidenci so lahko napake, zadnji tedni pred izvozom pa še niso v celoti vpisani, ker zavezanci prodaje sporočajo do 15.
+        v naslednjem mesecu.
+      </p>
     </TextPage>
   );
 }
