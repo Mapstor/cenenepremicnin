@@ -25,3 +25,20 @@
 /* Keyboard focus, visible on every control (design pass 14 Dec 2026). */
 a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, [role='option']:focus-visible { outline: 3px solid #e0502a; outline-offset: 2px; }
 .cn-foot-links a, .cn-foot-links button { display: inline-block; padding: 10px 0 !important; } /* button has inline padding: 0 */
+/* Sale cards on the homepage map (Marker elements, outside CSS modules). */
+.cn-call { display: block; max-width: 190px; background: #fff; border: 2px solid #1b2130; padding: 6px 9px 7px; font: inherit; color: #1b2130; text-decoration: none; box-shadow: 0 6px 16px rgba(27, 33, 48, 0.22); line-height: 1.25; cursor: pointer; }
+.cn-call b { display: block; font-size: 17px; font-weight: 800; color: #c43d18; }
+.cn-call span { display: block; font-size: 13px; font-weight: 600; }
+.cn-call small { display: block; font-size: 12px; color: #4a5263; }
+.cn-call:hover { border-color: #c43d18; }
+.maplibregl-marker.cn-call, .maplibregl-marker.cn-call * { text-decoration: none; }
+.cn-call::after { content: ''; position: absolute; bottom: -8px; width: 10px; height: 10px; background: #c43d18; border: 2px solid #fff; border-radius: 50%; }
+.cn-call-left::after { left: -7px; }
+.cn-call-right::after { right: -7px; }
+@media (prefers-reduced-motion: no-preference) {
+  .cn-call { animation: cn-call-in 0.5s ease-out both; }
+  .cn-call-1 { animation-delay: 0.25s; }
+  .cn-call-2 { animation-delay: 0.5s; }
+}
+@keyframes cn-call-in { from { opacity: 0; } } /* opacity only: MapLibre positions markers with transform */
+@media (max-width: 860px) { .cn-call-1 { display: none; } .cn-call { max-width: 150px; padding: 5px 7px; } .cn-call b { font-size: 15px; } }
