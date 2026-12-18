@@ -159,6 +159,15 @@ function yearLabel(y: number, newest: string) {
   return y === Number(newest.slice(0, 4)) ? `${y} (do ${shortDate(newest).replace(`${NB}${y}`, '')})` : String(y);
 }
 
+/** House number in a typed address, same rule as parseQuery in src/lib/address.ts: the last
+ *  number token, when there is a word besides it ("Prušnikova 52 Maribor", "Cesta 1. maja 5"). */
+function houseNo(q: string): string {
+  const tokens = fold(q).replace(/[,/]/g, ' ').replace(/(\d)\s+([a-z])\b/g, '$1$2').split(' ').filter(Boolean);
+  let at = -1;
+  tokens.forEach((t, i) => { if (/^\d+[a-z]?$/.test(t)) at = i; });
+  return at >= 0 && tokens.some((t, i) => i !== at && /[a-z]{2}/.test(t)) ? tokens[at] : '';
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...kids: (Node | string)[]) {
   const e = document.createElement(tag);
   Object.assign(e, props);
@@ -187,6 +196,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
   const [active, setActive] = useState(-1);
   const [open, setOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [searching, setSearching] = useState(false);
   const sheetBody = useRef<HTMLDivElement>(null);
   const qSeq = useRef(0);
   const listId = useId();
@@ -438,6 +448,8 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
       const extra = el('span', { className: 'cn-pop-x', textContent: 'Nalagam naslov …' });
       const prev = el('span', { className: 'cn-pop-h2', textContent: p.h ? `Prej prodano že ${p.h}× od leta 2007` : 'Prva prodaja te nepremičnine od leta 2007' });
       const row = el('div', { className: 'cn-pop-row' }, a, extra, prev);
+      // The whole row opens the sale, not only the price link (Clarity: dead clicks on the row text).
+      row.addEventListener('click', (ev) => { if (!(ev.target as Element).closest('a') && !window.getSelection()?.toString()) window.location.href = a.href; });
       if (!p.m) row.append(el('span', { className: 'cn-pop-x', textContent: 'netržna prodaja' }));
       rows.set(`${p.y}-${p.id}`, { extra, prev });
       body.append(row);
@@ -614,7 +626,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
     setActive(-1);
     setMiss('');
     if (sg.kind === 'st') {
-      const hn = (query.match(/\b(\d+\s?[a-zA-Z]?)\s*(?:,.*)?$/)?.[1] ?? '').replace(/\s/g, '').toLowerCase();
+      const hn = houseNo(query);
       setQuery(`${sg.hit.name}${hn ? ` ${hn}` : ''}, ${sg.hit.town}`);
       fetch(`/api/naslov?k=${encodeURIComponent(sg.hit.k)}`)
         .then((r) => r.json())
@@ -639,36 +651,40 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
     }
   }
 
-  const onSearch = (e: React.FormEvent) => {
+  const onSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = fold(query);
     if (!q || !m.index) return;
     if (active >= 0 && sugs[active]) { pick(sugs[active]); return; }
-    // An address ("Prušnikova 3") goes to the best street; a plain place name to the municipality.
-    const looksLikeAddress = /\d/.test(q) || /(ulica|cesta|pot|trg|ul\.)/.test(q);
-    const first = sugs.find((x) => x.kind === 'st');
-    const exactPlace = sugs.find((x) => x.kind !== 'st' && fold(x.name) === q);
-    if (exactPlace) { pick(exactPlace); return; }
-    if (first && (looksLikeAddress || !sugs.some((x) => x.kind !== 'st'))) { pick(first); return; }
-    if (!first && looksLikeAddress) {
-      fetch(`/api/naslov?q=${encodeURIComponent(query.trim())}`).then((r) => r.json()).then((res: { hits: StreetHit[] }) => {
-        if (res.hits[0]) pick({ kind: 'st', hit: res.hits[0] });
-        else setMiss(`Ne najdem naslova »${query.trim()}«. Vpišite ulico in kraj, npr. Prušnikova ulica 3, Maribor, ali ime občine.`);
-      }).catch(() => undefined);
-      return;
-    }
     const regions = Object.keys(m.index.regionsBB);
     const ob = m.index.obcine;
-    const hitOb = ob.find((o) => fold(o.n) === q) ?? ob.find((o) => fold(o.n).startsWith(q)) ?? ob.find((o) => fold(o.n).includes(q));
-    const hitReg = regions.find((r) => fold(r) === q) ?? regions.find((r) => fold(r).startsWith(q));
+    // A plain place name ("Kranj", "Podravska") goes to that municipality or region.
+    const exactOb = ob.find((o) => fold(o.n) === q);
+    const exactReg = regions.find((r) => fold(r) === q);
+    if (exactReg) { pick({ kind: 'reg', name: exactReg, sub: 'regija' }); return; }
+    if (exactOb) { pick({ kind: 'ob', name: exactOb.n, sub: '' }); return; }
+    // Otherwise ask for streets now, so a fast typist who presses Pokaži before the suggestions
+    // arrive still gets the street (Clarity, 18 Dec 2026: repeated Pokaži presses).
     setOpen(false);
-    if (hitReg && (!hitOb || fold(hitReg) === q)) {
-      m.setStreet(null); setMiss(''); m.setFocus({ kind: 'reg', name: hitReg, bb: m.index.regionsBB[hitReg] });
-    } else if (hitOb) {
-      m.setStreet(null); setMiss(''); m.setFocus({ kind: 'ob', name: hitOb.n, region: hitOb.r, bb: hitOb.bb });
-    } else {
-      setMiss(`Ne najdem »${query.trim()}«. Vpišite ulico in kraj, npr. Prušnikova ulica 3, Maribor, ali ime občine.`);
+    setSearching(true);
+    setMiss('');
+    let hits: StreetHit[] = [];
+    try {
+      hits = ((await (await fetch(`/api/naslov?q=${encodeURIComponent(query.trim())}`)).json()) as { hits: StreetHit[] }).hits;
+    } catch {
+      setSearching(false);
+      setMiss('Iskanje trenutno ne deluje. Poskusite znova.');
+      return;
     }
+    setSearching(false);
+    const looksLikeAddress = /\d/.test(q) || /(ulica|cesta|pot|trg|ul\.)/.test(q);
+    const placeOb = ob.find((o) => fold(o.n).startsWith(q));
+    const placeReg = regions.find((r) => fold(r).startsWith(q));
+    if (hits[0] && (looksLikeAddress || (!placeOb && !placeReg))) { pick({ kind: 'st', hit: hits[0] }); return; }
+    if (placeReg && !placeOb) { pick({ kind: 'reg', name: placeReg, sub: 'regija' }); return; }
+    if (placeOb) { pick({ kind: 'ob', name: placeOb.n, sub: '' }); return; }
+    if (hits[0]) { pick({ kind: 'st', hit: hits[0] }); return; }
+    setMiss(`Ne najdem »${query.trim()}«. Vpišite ulico in kraj, npr. Prušnikova ulica 3, Maribor, ali ime občine.`);
   };
 
   const focusCount = m.focus ? (m.focus.kind === 'ob' ? m.data.ob[m.focus.name] : m.data.reg[m.focus.name]) ?? 0 : null;
@@ -735,7 +751,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
                 </ul>
               ) : null}
             </div>
-            <button type="submit">Pokaži</button>
+            <button type="submit" aria-busy={searching}>{searching ? 'Iščem …' : 'Pokaži'}</button>
           </form>
           <p className={s.hint} id={`${listId}-h`}>Npr. Prušnikova 52, Maribor ali Kranj</p>
           {miss ? <p className={s.miss} role="status">{miss}</p> : null}

@@ -6,7 +6,8 @@
 .cn-pop { font-family: inherit; font-size: 14px; line-height: 1.4; color: #1b2130; max-height: 300px; overflow: auto; }
 .cn-pop p { margin: 0 0 6px; }
 .cn-pop-h { font-weight: 800; }
-.cn-pop-row { padding: 6px 0; border-top: 1px solid #e3e6ec; }
+.cn-pop-row { padding: 6px 0; border-top: 1px solid #e3e6ec; cursor: pointer; }
+.cn-pop-row:hover a { text-decoration-thickness: 2px; }
 .cn-pop-row:first-of-type { border-top: 0; }
 .cn-pop a { color: #1b2130; text-decoration-color: #e0502a; text-underline-offset: 3px; }
 .cn-pop-x { display: block; font-size: 13px; color: #4a5263; }
