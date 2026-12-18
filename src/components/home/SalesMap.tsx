@@ -531,6 +531,46 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
   }, [m.file, ready]);
 
   // New focus: outline it and fly there.
+  // Back from a sale page: browsers usually keep the page as it was (bfcache). When they don't,
+  // put the map back where the visitor left it: year, layer, place, street and camera.
+  const restoring = useRef<{ c: [number, number]; z: number; k?: string } | null>(null);
+  useEffect(() => {
+    const save = () => {
+      const map = mapRef.current;
+      if (!map) return;
+      const c = map.getCenter();
+      try {
+        sessionStorage.setItem('cn-map-view', JSON.stringify({
+          t: Date.now(), path: location.pathname, c: [c.lng, c.lat], z: map.getZoom(), y: live.current.year, l: live.current.layer,
+          f: live.current.focus, k: live.current.street?.k, hn: live.current.street?.hn, q: query,
+        }));
+      } catch { /* storage off */ }
+    };
+    window.addEventListener('pagehide', save);
+    return () => window.removeEventListener('pagehide', save);
+  }, [query]);
+  useEffect(() => {
+    if (!ready) return;
+    let v: { t: number; path: string; c: [number, number]; z: number; y: number; l: Layer; f: Focus | null; k?: string; hn?: string; q?: string } | null = null;
+    try { v = JSON.parse(sessionStorage.getItem('cn-map-view') ?? 'null'); } catch { v = null; }
+    const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (!v || nav?.type !== 'back_forward' || v.path !== location.pathname || Date.now() - v.t > 30 * 60 * 1000) return;
+    restoring.current = { c: v.c, z: v.z, k: v.k };
+    callsGone.current = true;
+    if (m.years.includes(v.y)) m.setYear(v.y);
+    m.setLayer(v.l);
+    m.setFocus(v.f ?? null);
+    if (v.q) setQuery(v.q);
+    const cam = () => { mapRef.current?.jumpTo({ center: v!.c, zoom: v!.z }); restoring.current = null; };
+    if (v.k) {
+      fetch(`/api/naslov?k=${encodeURIComponent(v.k)}`).then((r) => r.json()).then((st: Street) => {
+        m.setStreet({ ...st, hn: v!.hn ?? '' });
+        window.setTimeout(cam, 250);
+      }).catch(cam);
+    } else window.setTimeout(cam, 250);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
   const firstFocus = useRef(true);
   useEffect(() => {
     const map = mapRef.current;
@@ -541,6 +581,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
     map.setFilter('sales', (baseFilter.current ?? null) as never);
     popupRef.current?.remove();
     if (firstFocus.current) { firstFocus.current = false; return; }
+    if (restoring.current) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     map.fitBounds(m.focus?.bb ?? SLO_BB, { padding: padding(), duration: reduce ? 0 : 900 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -587,7 +628,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
     (map.getSource('addr') as GeoJSONSource | undefined)?.setData(streetGeo(m.street) as never);
     popupRef.current?.remove();
     setSheet(false);
-    if (!m.street) return;
+    if (!m.street || restoring.current) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const house = m.street.hn ? m.street.sales.find((r) => r[7] === m.street!.hn) : undefined;
     if (house) map.flyTo({ center: [house[12], house[11]], zoom: 17, duration: reduce ? 0 : 1200, padding: padding() });
@@ -621,6 +662,14 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, m.index]);
 
+  // On phones the map sits below the search: bring it into view once a place or street is chosen.
+  function mapToView() {
+    if (!window.matchMedia('(max-width: 700px)').matches) return;
+    (document.activeElement as HTMLElement | null)?.blur();
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.setTimeout(() => boxRef.current?.parentElement?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), 60);
+  }
+
   function pick(sg: Suggestion) {
     setOpen(false);
     setActive(-1);
@@ -636,6 +685,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
           const obRegion = live.current.index?.obcine.find((o) => o.n === st.ob)?.r;
           if (f && !(f.kind === 'ob' ? f.name === st.ob : f.name === obRegion)) m.setFocus(null);
           m.setStreet({ ...st, hn: st.sales.some((r) => r[7] === hn) ? hn : '' });
+          mapToView();
           if (hn && !st.sales.some((r) => r[7] === hn)) setMiss(`Na številki ${hn} ni vpisanih prodaj od leta 2007. Spodaj so vse prodaje na ulici.`);
         })
         .catch(() => setMiss('Iskanje trenutno ne deluje. Poskusite znova.'));
@@ -649,6 +699,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
       const o = m.index.obcine.find((x) => x.n === sg.name);
       if (o) m.setFocus({ kind: 'ob', name: o.n, region: o.r, bb: o.bb });
     }
+    mapToView();
   }
 
   const onSearch = async (e: React.FormEvent) => {
@@ -755,29 +806,6 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
           </form>
           <p className={s.hint} id={`${listId}-h`}>Npr. Prušnikova 52, Maribor ali Kranj</p>
           {miss ? <p className={s.miss} role="status">{miss}</p> : null}
-          {props.chips?.length ? (
-            <p className={s.chips} aria-label="Hitro na občino">
-              {props.chips.map((c) => (
-                <button key={c} type="button" onClick={() => { const o = m.index?.obcine.find((x) => x.n === c); if (o) { setQuery(c); m.setStreet(null); m.setFocus({ kind: 'ob', name: o.n, region: o.r, bb: o.bb }); } }}>{c}</button>
-              ))}
-            </p>
-          ) : null}
-          {props.lead ? <div className={s.meta}>{props.meta}</div> : null}
-        </div>
-        <div className={`${s.panel} ${s.panelCtl}`}>
-          <div className={s.tools} role="group" aria-label="Vrsta nepremičnin">
-            {(Object.keys(LAYER_INFO) as Layer[]).map((l) => (
-              <button key={l} type="button" aria-pressed={m.layer === l} onClick={() => m.setLayer(l)}>
-                {LAYER_INFO[l].button}
-              </button>
-            ))}
-            <label className={s.year}>
-              <span className={s.sr}>Leto</span>
-              <select value={m.year} onChange={(e) => m.setYear(Number(e.target.value))}>
-                {[...m.years].reverse().map((y) => <option key={y} value={y}>Leto {yearLabel(y, m.newestContract)}</option>)}
-              </select>
-            </label>
-          </div>
           {m.street ? (
             <div className={s.focus} role="status">
               <p>
@@ -799,6 +827,29 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
               <button type="button" onClick={() => m.setFocus(null)}>Celotna Slovenija</button>
             </div>
           ) : null}
+          {props.chips?.length ? (
+            <p className={s.chips} aria-label="Hitro na občino">
+              {props.chips.map((c) => (
+                <button key={c} type="button" onClick={() => { const o = m.index?.obcine.find((x) => x.n === c); if (o) { setQuery(c); m.setStreet(null); m.setFocus({ kind: 'ob', name: o.n, region: o.r, bb: o.bb }); mapToView(); } }}>{c}</button>
+              ))}
+            </p>
+          ) : null}
+          {props.lead ? <div className={s.meta}>{props.meta}</div> : null}
+        </div>
+        <div className={`${s.panel} ${s.panelCtl}`}>
+          <div className={s.tools} role="group" aria-label="Vrsta nepremičnin">
+            {(Object.keys(LAYER_INFO) as Layer[]).map((l) => (
+              <button key={l} type="button" aria-pressed={m.layer === l} onClick={() => m.setLayer(l)}>
+                {LAYER_INFO[l].button}
+              </button>
+            ))}
+            <label className={s.year}>
+              <span className={s.sr}>Leto</span>
+              <select value={m.year} onChange={(e) => m.setYear(Number(e.target.value))}>
+                {[...m.years].reverse().map((y) => <option key={y} value={y}>Leto {yearLabel(y, m.newestContract)}</option>)}
+              </select>
+            </label>
+          </div>
         </div>
 
         <div className={s.legend}>
