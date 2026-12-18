@@ -15,6 +15,9 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
 };
 
+const MONTHS = ['januarja', 'februarja', 'marca', 'aprila', 'maja', 'junija', 'julija', 'avgusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
+const monthName = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];
+
 export default function HomePage() {
   const d = getHomeData();
   const exportDate = dateShort(d.exportDate);
@@ -25,14 +28,47 @@ export default function HomePage() {
       <SalesMapProvider initial={d.initial} years={d.years} yearTotals={d.yearTotals} newestContract={d.newestContract}>
         <MapHero
           title="Zadnje prodaje nepremičnin v Sloveniji"
+          callouts={d.callouts}
+          chips={['Ljubljana', 'Maribor', 'Celje', 'Kranj', 'Koper', 'Novo mesto']}
+          lead={<p className={s.ask}>Vpišite svoj naslov in poglejte, za koliko so se prodala stanovanja in hiše v vaši ulici.</p>}
           meta={
             <>
-              Vse prodaje, ki jih vpiše Geodetska uprava RS, na zemljevidu. Zadnji izvoz GURS: <b>{exportDate}</b>, zadnja
-              pogodba v njem <b>{dateShort(d.newestContract)}</b>. Leta {newestYear}: <b>{grp(d.initial.n)}</b> prodaj stanovanj in
-              hiš. Starejša leta, vse do 2007 (<b>{grp(d.totalSales)}</b> prodaj), izberete spodaj.
+              <p>
+                Leta {newestYear}: <b>{grp(d.initial.n)}</b> prodaj stanovanj in hiš, vsaka pika na zemljevidu je ena. Vse od
+                leta 2007: <b>{grp(d.totalSales)}</b> prodaj.
+              </p>
+              <details className={s.why}>
+                <summary>Zakaj so zadnje prodaje iz {monthName(d.newestListed)}?</summary>
+                <p>
+                  Podatki so iz izvoza Geodetske uprave RS z dne <b>{exportDate}</b>. Prodajalci morajo prodajo sporočiti do 15. v
+                  naslednjem mesecu, GURS pa jo nato vpiše, zato so zadnji tedni pred izvozom še prazni: zadnja pogodba v izvozu je
+                  z dne {dateShort(d.newestContract)}, zadnja tržna prodaja stanovanja ali hiše s ceno z dne{' '}
+                  {dateShort(d.newestListed)}. Ko GURS objavi nov izvoz, dodamo nove prodaje.
+                </p>
+              </details>
             </>
           }
         />
+
+        {d.highlights.length ? (
+          <section className={`${s.wrap} ${s.sec}`} aria-labelledby="mesec">
+            <h2 className={s.h2} id="mesec">Zadnji mesec v podatkih</h2>
+            <p className={s.lead}>
+              Prodaje med {dateShort(new Date(Date.parse(d.newestContract) - 30 * 86400000).toISOString().slice(0, 10))} in{' '}
+              {dateShort(d.newestContract)}; tipična cena je mediana zadnjih 12 mesecev.
+            </p>
+            <div className={s.hl}>
+              {d.highlights.map((h) => (
+                <a key={h.kicker} className={s.hlCard} href={h.href}>
+                  <span className={s.hlK}>{h.kicker}</span>
+                  <b className={s.hlV}>{h.value}</b>
+                  <span className={s.hlT}>{h.text}</span>
+                  <small>{h.sub}</small>
+                </a>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         <section className={`${s.wrap} ${s.sec}`}>
           <h2 className={s.h2}>Zadnje vpisane prodaje</h2>

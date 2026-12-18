@@ -167,7 +167,10 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLEl
 }
 
 /** The map with its panel (heading, search, layer and year controls) and legend. */
-export function MapHero(props: { title: string; meta: ReactNode }) {
+/** A sale shown as a small card on the map at the national view, to invite a first click. */
+export interface Callout { lon: number; lat: number; price: string; what: string; place: string; date: string; url: string; anchor: 'left' | 'right' }
+
+export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNode; callouts?: Callout[]; chips?: string[] }) {
   const m = useMap();
   const info = LAYER_INFO[m.layer];
   const boxRef = useRef<HTMLDivElement>(null);
@@ -531,6 +534,32 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [m.focus, ready]);
 
+  // Sale cards on the national view of the newest year; hidden once the user zooms in or picks a place.
+  const callRefs = useRef<{ remove: () => void }[]>([]);
+  useEffect(() => {
+    const map = mapRef.current, lib = libRef.current;
+    if (!map || !lib || !ready || !props.callouts?.length) return;
+    callRefs.current.forEach((c) => c.remove());
+    callRefs.current = [];
+    const show = !m.focus && !m.street && m.data.y === Number(m.newestContract.slice(0, 4)) && m.data.layer === 'homes';
+    if (!show) return;
+    props.callouts.forEach((c, i) => {
+      const a = el('a', { href: c.url, className: `cn-call cn-call-${c.anchor} cn-call-${i}` });
+      a.append(el('b', { textContent: c.price }), el('span', { textContent: c.what }), el('small', { textContent: `${c.place} · ${c.date}` }));
+      const mk = new lib.Marker({ element: a, anchor: c.anchor === 'left' ? 'bottom-left' : 'bottom-right', offset: [c.anchor === 'left' ? -6 : 6, -6] })
+        .setLngLat([c.lon, c.lat]).addTo(map);
+      callRefs.current.push(mk);
+    });
+    const toggle = () => {
+      const hide = map.getZoom() > 9.2;
+      callRefs.current.forEach((mk) => ((mk as unknown as { getElement: () => HTMLElement }).getElement().style.visibility = hide ? 'hidden' : ''));
+    };
+    toggle();
+    map.on('zoom', toggle);
+    return () => { map.off('zoom', toggle); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, m.focus, m.street, m.data.y, m.data.layer, props.callouts]);
+
   // New street: draw its sales and fly there (to the house when a number was given).
   useEffect(() => {
     const map = mapRef.current;
@@ -651,9 +680,9 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
       </div>
 
       <div className={s.side} ref={sideRef}>
-        <div className={s.panel}>
+        <div className={`${s.panel} ${s.panelTop}`}>
           <h1 className={s.h1}>{props.title}</h1>
-          <div className={s.meta}>{props.meta}</div>
+          {props.lead ? <div className={s.meta}>{props.lead}</div> : <div className={s.meta}>{props.meta}</div>}
           <form className={s.search} role="search" onSubmit={onSearch} autoComplete="off">
             <label htmlFor={`${listId}-q`} className={s.sr}>Vpišite naslov, ulico ali občino</label>
             <div className={s.combo}>
@@ -702,6 +731,16 @@ export function MapHero(props: { title: string; meta: ReactNode }) {
           </form>
           <p className={s.hint} id={`${listId}-h`}>Npr. Prušnikova 52, Maribor ali Kranj</p>
           {miss ? <p className={s.miss} role="status">{miss}</p> : null}
+          {props.chips?.length ? (
+            <p className={s.chips} aria-label="Hitro na občino">
+              {props.chips.map((c) => (
+                <button key={c} type="button" onClick={() => { const o = m.index?.obcine.find((x) => x.n === c); if (o) { setQuery(c); m.setStreet(null); m.setFocus({ kind: 'ob', name: o.n, region: o.r, bb: o.bb }); } }}>{c}</button>
+              ))}
+            </p>
+          ) : null}
+          {props.lead ? <div className={s.meta}>{props.meta}</div> : null}
+        </div>
+        <div className={`${s.panel} ${s.panelCtl}`}>
           <div className={s.tools} role="group" aria-label="Vrsta nepremičnin">
             {(Object.keys(LAYER_INFO) as Layer[]).map((l) => (
               <button key={l} type="button" aria-pressed={m.layer === l} onClick={() => m.setLayer(l)}>
