@@ -536,6 +536,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
 
   // Sale cards on the national view of the newest year; hidden once the user zooms in or picks a place.
   const callRefs = useRef<{ remove: () => void }[]>([]);
+  const callsGone = useRef(false);
   useEffect(() => {
     const map = mapRef.current, lib = libRef.current;
     if (!map || !lib || !ready || !props.callouts?.length) return;
@@ -550,13 +551,20 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
         .setLngLat([c.lon, c.lat]).addTo(map);
       callRefs.current.push(mk);
     });
-    const toggle = () => {
-      const hide = map.getZoom() > 9.2;
-      callRefs.current.forEach((mk) => ((mk as unknown as { getElement: () => HTMLElement }).getElement().style.visibility = hide ? 'hidden' : ''));
+    // The cards go away for good at the first touch of the map: click, tap, drag or zoom.
+    const collapse = () => {
+      callRefs.current.forEach((mk) => mk.remove());
+      callRefs.current = [];
+      callsGone.current = true;
     };
-    toggle();
-    map.on('zoom', toggle);
-    return () => { map.off('zoom', toggle); };
+    if (callsGone.current) { collapse(); return; }
+    const canvas = map.getCanvasContainer();
+    const onUser = (e: { originalEvent?: unknown }) => { if (e.originalEvent) collapse(); };
+    // A tap on a card itself opens that sale, so it does not count.
+    const onDown = (e: PointerEvent) => { if (!(e.target as Element | null)?.closest?.('.cn-call')) collapse(); };
+    canvas.addEventListener('pointerdown', onDown);
+    map.on('movestart', onUser);
+    return () => { canvas.removeEventListener('pointerdown', onDown); map.off('movestart', onUser); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, m.focus, m.street, m.data.y, m.data.layer, props.callouts]);
 

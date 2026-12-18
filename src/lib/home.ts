@@ -45,14 +45,13 @@ export interface Highlight { kicker: string; value: string; text: string; sub: s
 const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86400000;
 
 function buildCallouts(): Callout[] {
-  // Newest sales in three places far apart, so the cards do not cover each other: Maribor (east),
-  // Ljubljana (centre), the coast (south-west). The coast card opens to the right, the others to the left.
-  const picks: [string[], 'left' | 'right'][] = [[['Maribor'], 'right'], [['Ljubljana'], 'right'], [['Koper', 'Izola', 'Piran', 'Ankaran'], 'left']];
+  // Always two cards (Marko, 18 Dec 2026): the newest flat sold in Ljubljana and in Maribor.
+  // Market sale, own price, not part of a package. Ljubljana's card opens to the right of its dot, Maribor's to the left, so neither runs off a phone screen.
   const out: Callout[] = [];
-  for (const [obs, anchor] of picks) {
-    const s = latestSales((x) => listable(x) && obs.includes(x.ob) && !!x.ll && !x.pkg, 1)[0];
+  for (const ob of ['Ljubljana', 'Maribor']) {
+    const s = latestSales((x) => listable(x) && x.t === 'stanovanje' && x.ob === ob && !!x.ll && !x.pkg, 1)[0];
     if (!s || !s.ll) continue;
-    out.push({ lat: s.ll[0], lon: s.ll[1], price: eur(s.p ?? 0), what: `${typeLabel(s.t).toLowerCase()}${s.parts[0]?.a ? ` ${area(s.parts[0].a)}` : ''}`, place: s.ob, date: dateShort(s.d), url: saleUrl(s), anchor });
+    out.push({ lat: s.ll[0], lon: s.ll[1], price: eur(s.p ?? 0), what: `${typeLabel(s.t).toLowerCase()}${s.parts[0]?.a ? ` ${area(s.parts[0].a)}` : ''}`, place: s.ob, date: dateShort(s.d), url: saleUrl(s), anchor: ob === 'Ljubljana' ? 'left' : 'right' });
   }
   return out;
 }

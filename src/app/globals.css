@@ -41,4 +41,4 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
   .cn-call-2 { animation-delay: 0.5s; }
 }
 @keyframes cn-call-in { from { opacity: 0; } } /* opacity only: MapLibre positions markers with transform */
-@media (max-width: 860px) { .cn-call-1 { display: none; } .cn-call { max-width: 150px; padding: 5px 7px; } .cn-call b { font-size: 15px; } }
+@media (max-width: 860px) { .cn-call { max-width: 150px; padding: 5px 7px; } .cn-call b { font-size: 15px; } }
