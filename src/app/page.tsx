@@ -8,12 +8,17 @@ import { grp, regionSlug } from '@/lib/fmt';
 
 export const dynamic = 'force-static';
 
-export const metadata: Metadata = {
-  title: { absolute: 'Cene nepremičnin: zadnje prodaje stanovanj in hiš v Sloveniji na zemljevidu' },
-  description:
-    'Zadnje prodaje stanovanj, hiš, zemljišč in poslovnih prostorov v Sloveniji na interaktivnem zemljevidu, po podatkih Geodetske uprave RS. Cene, prodaje po regijah in občinah ter vse prodaje od leta 2007.',
-  alternates: { canonical: '/' },
-};
+export function generateMetadata(): Metadata {
+  const d = getHomeData();
+  const y = d.newestContract.slice(0, 4);
+  return {
+    title: { absolute: `Cene nepremičnin ${y}: prodaje stanovanj in hiš na zemljevidu` },
+    description:
+      `Vpišite naslov in poglejte, za koliko so se prodala stanovanja in hiše v vaši ulici. ${grp(d.initial.n)} prodaj v letu ${y}, ` +
+      `${grp(d.totalSales)} od 2007, vsaka z ceno in datumom. Vir: GURS, ${dateShort(d.exportDate)}.`,
+    alternates: { canonical: '/' },
+  };
+}
 
 const MONTHS = ['januarja', 'februarja', 'marca', 'aprila', 'maja', 'junija', 'julija', 'avgusta', 'septembra', 'oktobra', 'novembra', 'decembra'];
 const monthName = (iso: string) => MONTHS[Number(iso.slice(5, 7)) - 1];

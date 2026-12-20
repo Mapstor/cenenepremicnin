@@ -106,7 +106,7 @@ export function salesOf(y: number): Sale[] {
 export interface AreaSales {
   apartments: Sale[]; // market apartment sales with a valid €/m², newest first
   houses: Sale[]; // market house sales with a price, newest first
-  median: { value: number; n: number; from: string; to: string } | null;
+  median: { value: number; n: number; from: string; to: string; prev: number | null } | null;
 }
 
 /** Newest market sales in the area; goes back year by year until the lists are full. */
@@ -126,21 +126,30 @@ export function areaSales(a: Area, nApt = 15, nHouse = 8): AreaSales {
   let median: AreaSales['median'] = null;
   if (SHOW_OWN_MEDIANS) {
     const to = loadMeta().newest_contract;
-    const from = `${Number(to.slice(0, 4)) - 1}${to.slice(4)}`;
-    const vals: number[] = [];
-    for (const y of [Number(to.slice(0, 4)), Number(to.slice(0, 4)) - 1]) {
+    const back = (iso: string) => `${Number(iso.slice(0, 4)) - 1}${iso.slice(4)}`;
+    const from = back(to);
+    const prevFrom = back(from);
+    const cur: number[] = [];
+    const prev: number[] = [];
+    const y0 = Number(to.slice(0, 4));
+    for (const y of [y0, y0 - 1, y0 - 2]) {
+      if (!index.years.includes(y)) continue;
       for (const s of salesOf(y)) {
-        if (s.m && s.t === 'stanovanje' && s.eurm2 && inArea(s) && s.d > from && s.d <= to) vals.push(s.eurm2);
+        if (!(s.m && s.t === 'stanovanje' && s.eurm2 && inArea(s))) continue;
+        if (s.d > from && s.d <= to) cur.push(s.eurm2);
+        else if (s.d > prevFrom && s.d <= from) prev.push(s.eurm2);
       }
     }
-    if (vals.length >= 10) {
-      vals.sort((x, y) => x - y);
-      const mid = vals.length >> 1;
-      const value = vals.length % 2 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
-      median = { value: Math.round(value), n: vals.length, from, to };
-    }
+    // The 12 months before: shown as "prej" only when they also have at least 10 sales.
+    if (cur.length >= 10) median = { value: med(cur), n: cur.length, from, to, prev: prev.length >= 10 ? med(prev) : null };
   }
   return { apartments, houses, median };
+}
+
+function med(vals: number[]): number {
+  const v = [...vals].sort((x, y) => x - y);
+  const mid = v.length >> 1;
+  return Math.round(v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2);
 }
 
 /** A sale worth listing as "latest": market apartment or house sale with a price. */

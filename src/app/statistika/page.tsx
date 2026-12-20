@@ -10,12 +10,19 @@ import { Bars, Crumbs } from '@/components/stats/parts';
 
 export const dynamic = 'force-static';
 
-export const metadata: Metadata = {
-  title: { absolute: 'Statistika trga nepremičnin v Sloveniji: cene stanovanj in prodaje po letih' },
-  description:
-    'Tipična cena stanovanja v Sloveniji na m², cene po letih od 2007, število prodaj stanovanj in hiš ter cene po regijah in vseh 212 občinah. Izračun iz podatkov GURS.',
-  alternates: { canonical: '/statistika' },
-};
+export function generateMetadata(): Metadata {
+  const nat = stats().national;
+  const y = loadMeta().newest_contract.slice(0, 4);
+  const chg = nat.prevMed ? (nat.med / nat.prevMed - 1) * 100 : null;
+  const c = chg === null ? '' : ` (${chg >= 0 ? '+' : '−'}${Math.abs(chg).toLocaleString('sl-SI', { maximumFractionDigits: 1 })}\u00a0%)`;
+  return {
+    title: { absolute: `Cene stanovanj v Sloveniji ${y}: ${eurM2(nat.med)}${c}` },
+    description:
+      `Tipična cena stanovanja v Sloveniji je ${eurM2(nat.med)}${nat.prevMed ? `, leto prej ${eurM2(nat.prevMed)}` : ''} (mediana ${grp(nat.n)} tržnih prodaj v zadnjih 12 mesecih). ` +
+      'Cene po letih od 2007, po regijah in vseh 212 občinah. Izračun iz podatkov GURS.',
+    alternates: { canonical: '/statistika' },
+  };
+}
 
 export default function StatistikaPage() {
   const meta = loadMeta();

@@ -5,7 +5,7 @@ import { MapHero, SalesMapProvider, YearBars } from '@/components/home/SalesMap'
 import { Area, areaSales, areaYearTotals, latestSales, listable, municipalities, municipalityCounts, nationalSummary, years } from '@/lib/area';
 import { Sale, dateShort, eurM2, loadMeta } from '@/lib/etn';
 import SaleTable from '@/components/sale/SaleTable';
-import { grp, plural, regionSlug } from '@/lib/fmt';
+import { NB, grp, plural, regionSlug } from '@/lib/fmt';
 
 const SITE = 'https://www.cenenepremicnin.com';
 
@@ -15,6 +15,35 @@ export function areaUrl(a: Area) {
 
 export function areaTitle(a: Area) {
   return a.kind === 'reg' ? `Cene nepremičnin v regiji ${a.name}` : `Cene nepremičnin v občini ${a.name}`;
+}
+
+/** Search-result title and description, built from the page's own numbers (SERP check 20 Dec 2026:
+ *  titles with the place, the year and the €/m² win the click; Google rewrote the old generic ones). */
+export function areaMeta(a: Area): { title: string; description: string } {
+  const meta = loadMeta();
+  const y = Number(meta.newest_contract.slice(0, 4));
+  const place = a.kind === 'reg' ? `${a.name} regija` : a.name;
+  const { median } = areaSales(a, 0, 0);
+  const totals = areaYearTotals(a).homes;
+  const nYear = totals[y] ?? 0;
+  const nAll = Object.values(totals).reduce((x, v) => x + v, 0);
+  const sales = (n: number) => `${grp(n)} ${plural(n, ['prodaja', 'prodaji', 'prodaje', 'prodaj'])}`;
+  const src = `Vir: GURS, ${dateShort(meta.export_date)}.`;
+  if (median) {
+    const change = median.prev ? (median.value / median.prev - 1) * 100 : null;
+    const chg = change === null ? '' : ` (${change >= 0 ? '+' : '−'}${Math.abs(change).toLocaleString('sl-SI', { maximumFractionDigits: 1 })}${NB}%)`;
+    const base = `Cene nepremičnin ${place} ${y}: stanovanja ${eurM2(median.value)}`;
+    return {
+      title: base.length + chg.length <= 64 ? base + chg : base,
+      description:
+        `${a.name}: stanovanja ${eurM2(median.value)}${median.prev ? ` (leto prej ${eurM2(median.prev)})` : ''}, ` +
+        `mediana ${grp(median.n)} tržnih prodaj v zadnjih 12 mesecih. Od 2007 skupaj ${sales(nAll)}, vse na zemljevidu z naslovi in cenami. ${src}`,
+    };
+  }
+  return {
+    title: `Cene nepremičnin ${place} ${y}: ${sales(nYear)} stanovanj in hiš`,
+    description: `${a.name}: ${sales(nYear)} stanovanj in hiš v letu ${y}, od 2007 skupaj ${sales(nAll)}. Vsaka z naslovom, ceno in datumom na zemljevidu. ${src}`,
+  };
 }
 
 export default function AreaPage({ area }: { area: Area }) {
@@ -72,7 +101,7 @@ export default function AreaPage({ area }: { area: Area }) {
               <b>{grp(homesTotal)}</b> {plural(homesTotal, ['prodajo', 'prodaji', 'prodaje', 'prodaj'])}. Podatki GURS z dne {exportDate}.
               {sales.median ? (
                 <span className={s.med}>
-                  Tipična cena stanovanja: <b>{eurM2(sales.median.value)}</b>
+                  Tipična cena stanovanja: <b>{eurM2(sales.median.value)}</b>{' '}
                   <small>mediana {grp(sales.median.n)} tržnih prodaj v zadnjih 12 mesecih · <a href="#cena-m2">kako</a></small>
                 </span>
               ) : null}
