@@ -5,7 +5,11 @@
 > historical. Current pages: `/`, `/regije/[slug]` (12), `/statistika/[slug]` (212 municipalities),
 > `/prodaja/[leto]/[id]`, `/statistika` and `/lestvice` + 2 rankings (rebuilt 14 Dec 2026 from
 > `src/lib/rankings.ts`), info pages. Address search: `/api/naslov` + `src/data/addr/`.
-> Data: `scripts/etn/` → `src/data/etn/`, `src/data/addr/` and `public/data/map/`.
+> Data: `scripts/etn/` → `src/data/etn/`, `src/data/addr/`, `src/data/places/` and `public/data/map/`.
+> 20 Dec 2026: 300 street pages `/statistika/[obcina]/[ulica]` (pilot, `STREET_PAGES` in `src/lib/places.ts`),
+> 233 neighbourhood pages `/statistika/[obcina]/predel/[ko]` (cadastral communities, `scripts/etn/build_places.py`),
+> municipality pages with sizes, neighbourhood ranking, nearby municipalities, Q&A; map year select has
+> "Zadnjih 10 let" (dots coloured by year). Yearly local medians hidden for 2020–2022 (see `yearMedian`).
 > Vercel project connected to GitHub on 15 Dec 2026: pushes to main deploy production when the
 > commit author is a GitHub user on the team (Marko's GitHub email); otherwise deploy via the API.
 
