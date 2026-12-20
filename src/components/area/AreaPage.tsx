@@ -3,9 +3,10 @@
 import s from '@/app/home.module.css';
 import { MapHero, SalesMapProvider, YearBars } from '@/components/home/SalesMap';
 import { Area, areaSales, areaYearTotals, latestSales, listable, municipalities, municipalityCounts, nationalSummary, years } from '@/lib/area';
-import { Sale, dateShort, eurM2, loadMeta } from '@/lib/etn';
+import { Sale, dateShort, eur, eurM2, loadMeta } from '@/lib/etn';
 import SaleTable from '@/components/sale/SaleTable';
 import { NB, grp, plural, regionSlug } from '@/lib/fmt';
+import { areaExtras, koRanking, streetPages } from '@/lib/places';
 
 const SITE = 'https://www.cenenepremicnin.com';
 
@@ -62,6 +63,9 @@ export default function AreaPage({ area }: { area: Area }) {
     .filter((m) => m.region === area.region && m.name !== area.name)
     .sort((x, y) => (counts[y.name] ?? 0) - (counts[x.name] ?? 0));
   const exportDate = dateShort(meta.export_date);
+  const ex = areaExtras(area);
+  const kos = area.kind === 'ob' ? koRanking(area) : [];
+  const streets = area.kind === 'ob' ? streetPages().filter((p) => p.ob === area.name).slice(0, 40) : [];
   const inArea = area.kind === 'reg' ? `v regiji ${area.name}` : `v občini ${area.name}`;
 
   const crumbs = [
@@ -145,10 +149,80 @@ export default function AreaPage({ area }: { area: Area }) {
           <p className={s.big}>{eurM2(sales.median.value)}</p>
           <p className={s.lead}>
             Polovica od {grp(sales.median.n)} tržnih prodaj celih stanovanj med {dateShort(sales.median.from)} in{' '}
-            {dateShort(sales.median.to)} je bila dražja, polovica cenejša. Vključene so novogradnje in rabljena stanovanja. To je
-            naš izračun iz podatkov GURS; GURS za večja mesta objavlja svoje mediane samo za rabljena stanovanja, zato se
-            številki razlikujeta za nekaj odstotkov. <a href="/o-podatkih">Več o izračunu</a>.
+            {dateShort(sales.median.to)} je bila dražja, polovica cenejša.
+            {sales.median.prev ? <> Leto prej: {eurM2(sales.median.prev)}.</> : null}
+            {ex.m6 ? <> Samo zadnjih 6 mesecev: <b>{eurM2(ex.m6.value)}</b> ({grp(ex.m6.n)} prodaj).</> : null} Vključene so
+            novogradnje in rabljena stanovanja. To je naš izračun iz podatkov GURS; GURS za večja mesta objavlja svoje mediane
+            samo za rabljena stanovanja, zato se številki razlikujeta za nekaj odstotkov. <a href="/o-podatkih">Več o izračunu</a>.
           </p>
+          {ex.sizes.length ? (
+            <>
+              <h3 className={s.h3}>Cena po velikosti stanovanja</h3>
+              <table className={s.tbl}>
+                <thead><tr><th>Velikost</th><th className={s.num}>Prodaje</th><th className={s.num}>Tipična cena</th><th className={s.num}>Na m²</th></tr></thead>
+                <tbody>
+                  {ex.sizes.map((r) => (
+                    <tr key={r.label}><td>{r.label}</td><td className={s.num}>{grp(r.n)}</td><td className={`${s.num} ${s.strong}`}>{eur(r.price)}</td><td className={s.num}>{eurM2(r.eurm2)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className={s.upd}>Zadnjih 12 mesecev, mediane; velikost s vsaj 5 prodajami.</p>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {kos.length ? (
+        <section className={`${s.wrap} ${s.sec}`} id="predeli">
+          <h2 className={s.h2}>Kje {inArea} je najdražje</h2>
+          <p className={s.lead}>Predeli so katastrske občine. Tipična cena stanovanja v zadnjih 12 mesecih ali, kjer je prodaj premalo, v zadnjih 3 letih.</p>
+          <table className={s.tbl}>
+            <thead><tr><th>#</th><th>Predel</th><th className={s.num}>Stanovanja</th><th className={s.num}>Prodaje od 2007</th></tr></thead>
+            <tbody>
+              {kos.map((k, i) => (
+                <tr key={k.page.key} className={s.row}>
+                  <td>{k.median ? i + 1 : ''}</td>
+                  <td className={s.place}><a href={k.page.url} className={s.rowlink}>{k.page.ko}</a>{k.median && k.median.months === 36 ? <small>zadnja 3 leta</small> : null}</td>
+                  <td className={`${s.num} ${s.strong}`}>{k.median ? eurM2(k.median.value) : '–'}</td>
+                  <td className={s.num}>{grp(k.page.n)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+
+      {streets.length || ex.near.length ? (
+        <section className={`${s.wrap} ${s.sec} ${s.two}`}>
+          {streets.length ? (
+            <div>
+              <h2 className={s.h2}>Ulice z največ prodajami</h2>
+              <p className={s.lead}>Vse prodaje stanovanj in hiš na ulici od 2007, s ceno in hišno številko.</p>
+              <ul className={s.oblist}>
+                {streets.map((p) => (
+                  <li key={p.key}><a href={p.url}>{p.town !== area.name && p.town !== p.name ? `${p.name}, ${p.town}` : p.name}</a><span>{grp(p.n)}</span></li>
+                ))}
+              </ul>
+            </div>
+          ) : <div />}
+          {ex.near.length && sales.median ? (
+            <div>
+              <h2 className={s.h2}>Bližnje občine</h2>
+              <p className={s.lead}>Tipična cena stanovanja v zadnjih 12 mesecih.</p>
+              <table className={s.tbl}>
+                <tbody>
+                  <tr><td className={s.strong}>{area.name}</td><td className={`${s.num} ${s.strong}`}>{eurM2(sales.median.value)}</td><td className={s.num}></td></tr>
+                  {ex.near.map((n) => (
+                    <tr key={n.area.slug} className={s.row}>
+                      <td className={s.place}><a href={`/statistika/${n.area.slug}`} className={s.rowlink}>{n.area.name}</a></td>
+                      <td className={s.num}>{eurM2(n.value)}</td>
+                      <td className={s.num}>{(n.value / sales.median!.value - 1) * 100 >= 0 ? '+' : '−'}{Math.abs((n.value / sales.median!.value - 1) * 100).toLocaleString('sl-SI', { maximumFractionDigits: 0 })}{NB}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </section>
       ) : null}
 
@@ -173,6 +247,34 @@ export default function AreaPage({ area }: { area: Area }) {
         ) : (
           <p className={s.lead}>GURS od leta 2007 {inArea} ni vpisal tržne prodaje hiše s ceno.</p>
         )}
+      </section>
+
+      <section className={`${s.wrap} ${s.sec}`}>
+        <h2 className={s.h2}>Pogosta vprašanja</h2>
+        <h3 className={s.h3}>Koliko stane kvadratni meter stanovanja {inArea}?</h3>
+        <p className={s.upd}>
+          {sales.median
+            ? <>Tipična cena v zadnjih 12 mesecih je {eurM2(sales.median.value)}, mediana {grp(sales.median.n)} tržnih prodaj celih stanovanj{sales.median.prev ? <>; leto prej je bila {eurM2(sales.median.prev)}</> : null}.</>
+            : <>V zadnjih 12 mesecih je bilo manj kot 10 primerljivih prodaj stanovanj, zato tipične cene ne računamo. Posamezne prodaje so v seznamih zgoraj.</>}
+        </p>
+        {ex.sizes.length ? (
+          <>
+            <h3 className={s.h3}>Koliko stane stanovanje {inArea}?</h3>
+            <p className={s.upd}>
+              Odvisno od velikosti: {ex.sizes.map((r) => `${r.label} tipično ${eur(r.price)}`).join(', ')} (zadnjih 12 mesecev).
+            </p>
+          </>
+        ) : null}
+        <h3 className={s.h3}>Koliko nepremičnin se proda {inArea}?</h3>
+        <p className={s.upd}>
+          Leta {defaultYear} (do {dateShort(meta.newest_contract)}) je GURS vpisal {grp(homesLast)} prodaj stanovanj in hiš, od
+          leta 2007 skupaj {grp(homesTotal)}.
+        </p>
+        <h3 className={s.h3}>Od kod so podatki?</h3>
+        <p className={s.upd}>
+          Iz Evidence trga nepremičnin Geodetske uprave RS, kamor se vpiše vsaka prodaja. Kažemo dejanske pogodbene cene, ne cen
+          iz oglasov. <a href="/o-podatkih">Več o podatkih</a>.
+        </p>
       </section>
 
       <section className={`${s.wrap} ${s.sec}`}>

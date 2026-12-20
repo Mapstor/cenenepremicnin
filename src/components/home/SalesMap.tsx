@@ -5,7 +5,7 @@
 // Shared state (year, layer, focus) lives in SalesMapProvider so the map, the panel and the year
 // bars stay in step. Points come from /data/map/<year>-<layer>.json (scripts/etn/build_dots.py).
 import {
-  ReactNode, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
+  Fragment, ReactNode, createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState,
 } from 'react';
 import type { Map as MlMap, GeoJSONSource, MapMouseEvent, Popup as MlPopup } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -13,7 +13,12 @@ import type { Layer, LayerSummary } from '@/lib/home';
 import s from '@/app/home.module.css';
 import { NB, grp, obcinaSlug, plural, shortDate } from '@/lib/fmt';
 
-type Pt = [number, number, number, number, number, number, number, number]; // lon, lat, id, kind, MMDD, price, market, earlier sales of the property
+type Pt = [number, number, number, number, number, number, number, number, number?]; // lon, lat, id, kind, MMDD, price, market, earlier sales of the property, year (10-year view)
+/** The year select's value for "the last 10 years", every dot coloured by its year. */
+export const MULTI = 0;
+const MULTI_YEARS = 10;
+/** Oldest to newest: older years fade to pale blue, the last three stand out. */
+const YEAR_COLORS = ['#c9d2e3', '#b2bfd9', '#9aabcd', '#8297c2', '#6a83b7', '#5370ab', '#3c5c9f', '#203a8f', '#b0478a', '#e0502a'];
 interface LayerFile extends LayerSummary {
   kinds: string[];
   pts: Pt[];
@@ -109,6 +114,8 @@ export function SalesMapProvider(props: {
   yearTotals: Record<Layer, Record<number, number>>;
   newestContract: string;
   initialFocus?: Focus | null;
+  /** Street pages open the map on their street. */
+  initialStreet?: Street | null;
   children: ReactNode;
 }) {
   const [year, setYear] = useState(props.initial.y);
@@ -117,7 +124,7 @@ export function SalesMapProvider(props: {
   const [loading, setLoading] = useState(true);
   const [focus, setFocus] = useState<Focus | null>(props.initialFocus ?? null);
   const [index, setIndex] = useState<MapIndex | null>(null);
-  const [street, setStreet] = useState<Street | null>(null);
+  const [street, setStreet] = useState<Street | null>(props.initialStreet ?? null);
   const cache = useRef(new Map<string, LayerFile>());
 
   useEffect(() => {
@@ -129,6 +136,32 @@ export function SalesMapProvider(props: {
   }, []);
 
   useEffect(() => {
+    if (year === MULTI) {
+      // The last 10 years at once: one file per year, merged, each dot tagged with its year.
+      const ys = props.years.slice(-MULTI_YEARS);
+      let live = true;
+      setLoading(true);
+      Promise.all(ys.map((y) => {
+        const k = `${y}-${layer}`;
+        const c = cache.current.get(k);
+        return c ? Promise.resolve(c) : fetch(`/data/map/${k}.json`).then((r) => r.json()).then((f: LayerFile) => (cache.current.set(k, f), f));
+      }))
+        .then((files) => {
+          const sum = (pick: (f: LayerFile) => Record<string, number>) => {
+            const o: Record<string, number> = {};
+            files.forEach((f) => Object.entries(pick(f)).forEach(([k, v]) => { o[k] = (o[k] ?? 0) + v; }));
+            return o;
+          };
+          const merged: LayerFile = {
+            y: MULTI, layer, n: files.reduce((a, f) => a + f.n, 0), drawn: files.reduce((a, f) => a + f.drawn, 0),
+            types: sum((f) => f.types), reg: sum((f) => f.reg), ob: sum((f) => f.ob), kinds: files[0].kinds,
+            pts: files.flatMap((f) => f.pts.map((p): Pt => [p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], f.y])),
+          };
+          if (live) { setFile(merged); setLoading(false); }
+        })
+        .catch(() => { if (live) setLoading(false); });
+      return () => { live = false; };
+    }
     const key = `${year}-${layer}`;
     const hit = cache.current.get(key);
     if (hit) { setFile(hit); setLoading(false); return; }
@@ -153,6 +186,21 @@ export function SalesMapProvider(props: {
     setYear, setLayer, setFocus, setStreet, showOnMap,
   };
   return <MapCtx.Provider value={value}>{props.children}</MapCtx.Provider>;
+}
+
+const TYPE_COLOR = ['match', ['get', 'k'], 1, '#e0502a', ['match', ['get', 'L'], 'land', '#2c7a4b', 'business', '#7b3fa6', '#203a8f']] as never;
+
+/** Colour by sale year for the 10-year view: the newest year is the last colour. */
+function yearColor(years: number[]) {
+  const ys = years.slice(-MULTI_YEARS);
+  const cols = YEAR_COLORS.slice(YEAR_COLORS.length - ys.length);
+  return ['match', ['get', 'yr'], ...ys.flatMap((y, i) => [y, cols[i]]), '#203a8f'] as never;
+}
+
+function periodLabel(y: number, years: number[]) {
+  if (y !== MULTI) return `Leto ${y}`;
+  const ys = years.slice(-MULTI_YEARS);
+  return `Zadnjih ${ys.length} let (${ys[0]}–${ys[ys.length - 1]})`;
 }
 
 function yearLabel(y: number, newest: string) {
@@ -190,7 +238,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
   const live = useRef(m); // latest state for map event handlers
   live.current = m;
   const [ready, setReady] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => (m.street ? `${m.street.name}, ${m.street.town}` : ''));
   const [miss, setMiss] = useState('');
   const [sugs, setSugs] = useState<Suggestion[]>([]);
   const [active, setActive] = useState(-1);
@@ -308,8 +356,9 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
       });
       map.addLayer({
         id: 'sales', type: 'circle', source: 'sales',
+        layout: { 'circle-sort-key': ['get', 'yr'] }, // newer sales on top
         paint: {
-          'circle-color': ['match', ['get', 'k'], 1, '#e0502a', ['match', ['get', 'L'], 'land', '#2c7a4b', 'business', '#7b3fa6', '#203a8f']],
+          'circle-color': TYPE_COLOR,
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 1.8, 10, 3, 13, 4.8, 16, 7.5],
           'circle-stroke-color': '#fff',
           'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 12, 1],
@@ -393,11 +442,13 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
       type: 'FeatureCollection',
       features: f.pts.map((p) => ({
         type: 'Feature' as const, id: p[2], geometry: { type: 'Point' as const, coordinates: [p[0], p[1]] },
-        properties: { id: p[2], k: p[3], md: p[4], mo: Math.floor(p[4] / 100), p: p[5], m: p[6], h: p[7], L: f.layer },
+        properties: { id: p[2], k: p[3], md: p[4], mo: Math.floor(p[4] / 100), p: p[5], m: p[6], h: p[7], L: f.layer, yr: p[8] ?? f.y },
       })),
     });
-    // Bring the year in month by month.
+    map.setPaintProperty('sales', 'circle-color', f.y === MULTI ? yearColor(live.current.years) : TYPE_COLOR);
+    // Bring the year in month by month (in the 10-year view, all at once).
     const base = baseFilter.current;
+    if (f.y === MULTI) { map.setFilter('sales', (base ?? null) as never); return; }
     const withBase = (x: unknown) => (base ? ['all', base, x] : x) as never;
     if (!animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { map.setFilter('sales', (base ?? null) as never); return; }
     let mo = 0;
@@ -500,11 +551,12 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
       const seen = new Set<number>();
       const y = st.data.y;
       const kinds = LAYER_INFO[st.data.layer].kinds;
-      const items = hits.map((h) => h.properties as { id: number; k: number; md: number; p: number; m: number; h: number })
+      const items = hits.map((h) => h.properties as { id: number; k: number; md: number; p: number; m: number; h: number; yr: number })
         .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
-        .sort((a, b) => b.md - a.md)
-        .map((p) => ({ y, id: p.id, price: p.p, label: kinds[p.k]?.[2] ?? '', date: mmdd(p.md, y), h: p.h, m: !!p.m }));
-      show(saleRows(items, items.length > 1 ? `Prodaje na tem mestu v letu ${y}: ${items.length}` : ''), e.lngLat, e.point);
+        .sort((a, b) => b.yr * 10000 + b.md - (a.yr * 10000 + a.md))
+        .map((p) => ({ y: p.yr, id: p.id, price: p.p, label: kinds[p.k]?.[2] ?? '', date: mmdd(p.md, p.yr), h: p.h, m: !!p.m }));
+      const head = y === MULTI ? `Prodaje na tem mestu v zadnjih ${MULTI_YEARS} letih: ${items.length}` : `Prodaje na tem mestu v letu ${y}: ${items.length}`;
+      show(saleRows(items, items.length > 1 ? head : ''), e.lngLat, e.point);
       return;
     }
     const ob = map.queryRenderedFeatures(e.point, { layers: ['ob-fill'] })[0];
@@ -557,7 +609,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
     if (!v || nav?.type !== 'back_forward' || v.path !== location.pathname || Date.now() - v.t > 30 * 60 * 1000) return;
     restoring.current = { c: v.c, z: v.z, k: v.k };
     callsGone.current = true;
-    if (m.years.includes(v.y)) m.setYear(v.y);
+    if (v.y === MULTI || m.years.includes(v.y)) m.setYear(v.y);
     m.setLayer(v.l);
     m.setFocus(v.f ?? null);
     if (v.q) setQuery(v.q);
@@ -746,8 +798,15 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
   return (
     <section id="zemljevid" className={s.hero} aria-label="Zemljevid prodaj">
       <div className={s.mapBox}>
-        <div ref={boxRef} className={s.map} role="region" aria-label={`Zemljevid prodaj (${info.noun}) v letu ${m.year}; vsaka pika je ena prodaja`} />
+        <div ref={boxRef} className={s.map} role="region" aria-label={`Zemljevid prodaj (${info.noun}), ${periodLabel(m.year, m.years).toLowerCase()}; vsaka pika je ena prodaja`} />
         {!ready ? <p className={s.mapWait}>Nalagam zemljevid …</p> : null}
+        {m.data.y === MULTI ? (
+          <div className={s.yearKey} aria-hidden="true">
+            {m.years.slice(-MULTI_YEARS).map((y, i, ys) => (
+              <span key={y}><i style={{ background: YEAR_COLORS[YEAR_COLORS.length - ys.length + i] }} />{i === 0 || i === ys.length - 1 || ys.length - i <= 3 ? y : String(y).slice(2)}</span>
+            ))}
+          </div>
+        ) : null}
         <div className={s.sheet} hidden={!sheet} role="dialog" aria-label="Podrobnosti prodaje">
           <button type="button" className={s.sheetX} aria-label="Zapri" onClick={() => setSheet(false)}>×</button>
           <div ref={sheetBody} />
@@ -821,7 +880,7 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
             <div className={s.focus} role="status">
               <p>
                 <b>{m.focus.kind === 'ob' ? `Občina ${m.focus.name}` : `Regija ${m.focus.name}`}</b>
-                {m.focus.region ? ` (${m.focus.region})` : ''}, leto {m.data.y}, {shownInfo.noun}, vpisane prodaje:{' '}
+                {m.focus.region ? ` (${m.focus.region})` : ''}, {periodLabel(m.data.y, m.years).toLowerCase()}, {shownInfo.noun}, vpisane prodaje:{' '}
                 <b>{focusCount === null ? '' : grp(focusCount)}</b>
               </p>
               <button type="button" onClick={() => m.setFocus(null)}>Celotna Slovenija</button>
@@ -846,21 +905,34 @@ export function MapHero(props: { title: string; meta: ReactNode; lead?: ReactNod
             <label className={s.year}>
               <span className={s.sr}>Leto</span>
               <select value={m.year} onChange={(e) => m.setYear(Number(e.target.value))}>
-                {[...m.years].reverse().map((y) => <option key={y} value={y}>Leto {yearLabel(y, m.newestContract)}</option>)}
+                {[...m.years].reverse().map((y, i) => (
+                  <Fragment key={y}>
+                    <option value={y}>Leto {yearLabel(y, m.newestContract)}</option>
+                    {i === 0 ? <option value={MULTI}>Zadnjih {MULTI_YEARS} let ({m.years.slice(-MULTI_YEARS)[0]}–{y}), barve po letih</option> : null}
+                  </Fragment>
+                ))}
               </select>
             </label>
           </div>
         </div>
 
         <div className={s.legend}>
-          <p className={s.keys}>
-            {shownInfo.kinds.map(([kind, color, label]) => (
-              <span key={kind}><i style={{ background: color }} />{label}{shownInfo.kinds.length > 1 && !m.focus ? `: ${grp(m.data.types[kind] ?? 0)}` : ''}</span>
-            ))}
-          </p>
+          {m.data.y === MULTI ? (
+            <p className={s.keys} aria-label="Barve let">
+              {m.years.slice(-MULTI_YEARS).map((y, i) => (
+                <span key={y}><i style={{ background: YEAR_COLORS[YEAR_COLORS.length - Math.min(MULTI_YEARS, m.years.length) + i] }} />{y}</span>
+              ))}
+            </p>
+          ) : (
+            <p className={s.keys}>
+              {shownInfo.kinds.map(([kind, color, label]) => (
+                <span key={kind}><i style={{ background: color }} />{label}{shownInfo.kinds.length > 1 && !m.focus ? `: ${grp(m.data.types[kind] ?? 0)}` : ''}</span>
+              ))}
+            </p>
+          )}
           <p>
-            Leto {m.data.y}, {shownInfo.noun}, vse vpisane prodaje v Sloveniji: <b>{grp(m.data.n)}</b>. Vsaka pika je ena
-            prodaja; kliknite nanjo za podrobnosti.
+            {periodLabel(m.data.y, m.years)}, {shownInfo.noun}, vse vpisane prodaje v Sloveniji: <b>{grp(m.data.n)}</b>. Vsaka pika je ena
+            prodaja{m.data.y === MULTI ? ', barva pove leto, novejše so zgoraj' : ''}; kliknite nanjo za podrobnosti.
             {missing > 0 ? ` Brez lokacije v podatkih GURS in zato ni na zemljevidu: ${grp(missing)}.` : ''}
             {current ? ` Leto še ni končano; zadnja pogodba v podatkih je z dne ${shortDate(m.newestContract)}.` : ''}
           </p>

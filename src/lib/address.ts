@@ -8,7 +8,7 @@ const DIR = path.join(process.cwd(), 'src', 'data', 'addr');
 const SHARDS = 32;
 
 type BBox = [number, number, number, number];
-type IndexRow = [string, string, string, string, number, BBox]; // key, street, town, municipality, sales, bbox
+export type IndexRow = [string, string, string, string, number, BBox]; // key, street, town, municipality, sales, bbox
 /** year, id, date, price, market, type, area, house no., €/m², new, package, lat, lon, earlier sales, settlement */
 export type AddrSale = [number, number, string, number | null, 0 | 1, number, number | null, string, number | null, 0 | 1, 0 | 1, number, number, number, string];
 
@@ -93,6 +93,11 @@ export function searchStreets(q: string, limit = 8): { hits: StreetHit[]; hn: st
       return { k: r[0], name: r[1], town: r[2], ob: r[3], n: r[4], bb: r[5] };
     }),
   };
+}
+
+/** Every street and settlement with recorded sales: [key, street, town, municipality, sales, bbox], biggest first. */
+export function streetIndex(): IndexRow[] {
+  return loadIndex();
 }
 
 /** One street with all its recorded sales of buildings, newest first. */

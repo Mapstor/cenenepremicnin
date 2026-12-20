@@ -10,14 +10,15 @@
 
 /* Map and panel */
 /* Full-width map with the side column floating over its left edge (stacked under it on phones). */
-.hero { position: relative; scroll-margin-top: 8px; }
-.mapBox { position: relative; height: clamp(540px, 78vh, 880px); background: #eef0f3; }
+.hero { position: relative; scroll-margin-top: 8px; --map-h: clamp(540px, 78vh, 880px); }
+.mapBox { position: relative; height: var(--map-h); background: #eef0f3; }
 .mapBox > .map { position: absolute; inset: 0; } /* beats .maplibregl-map { position: relative }, whatever the CSS order */
 .mapWait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; color: #4a5263; font-size: 15px; }
-.side { position: absolute; z-index: 2; top: 20px; left: max(20px, calc((100vw - 1280px) / 2 + 20px)); width: 340px; max-height: calc(100% - 40px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
+.side { position: absolute; z-index: 2; top: 20px; left: max(20px, calc((100vw - 1280px) / 2 + 20px)); width: 340px; max-height: calc(var(--map-h) - 40px); overflow: auto; display: flex; flex-direction: column; gap: 10px; }
 .meta { margin: 10px 0 0; font-size: 15px; color: #4a5263; line-height: 1.45; }
 .panel { box-sizing: border-box; background: #fff; border: 1px solid #d3d8e0; padding: 22px 22px 18px; }
 .h1 { margin: 0; font-size: 31px; line-height: 1.08; font-weight: 800; }
+.h3 { margin: 24px 0 8px; font-size: 19px; line-height: 1.25; font-weight: 800; color: #1b2130; }
 .meta b { color: #1b2130; }
 .search { display: flex; gap: 6px; margin-top: 16px; }
 .search input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border: 2px solid #1b2130; border-radius: 0; background: #fff; color: #111; }
@@ -55,7 +56,7 @@
 .yb i { font-style: normal; font-weight: 700; font-size: 12px; }
 .yb[aria-pressed='true'] span { background: #e0502a; }
 .yb[aria-pressed='true'] i { color: #c43d18; }
-.part span { opacity: 0.45; }
+.part > span { opacity: 0.45; }
 .recent { list-style: none; margin: 0; padding: 0; }
 .recent li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0; border-bottom: 1px solid #d3d8e0; font-size: 15px; align-items: baseline; }
 .recent li > span:first-child { color: #4a5263; font-size: 14px; }
@@ -300,3 +301,9 @@
   .hlV { font-size: 26px; }
 }
 @media (max-width: 520px) { .hl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .page a.hlCard { padding: 12px 11px 10px; } .hlV { font-size: 21px; } .hlT { font-size: 13px; } .hlK { font-size: 12px; } }
+
+/* 10-year view: year colours on the map itself, so the key is visible without scrolling the panel. */
+.yearKey { position: absolute; z-index: 2; right: 10px; bottom: 34px; display: flex; gap: 6px; padding: 6px 8px; background: rgba(255,255,255,.94); border: 1px solid #d3d8e0; font-size: 12px; font-weight: 700; color: #1b2130; }
+.yearKey span { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.yearKey i { display: block; width: 14px; height: 14px; border-radius: 50%; }
+@media (max-width: 700px) { .yearKey { left: 8px; right: auto; bottom: 8px; gap: 4px; padding: 5px 6px; font-size: 11px; } .yearKey i { width: 11px; height: 11px; } }

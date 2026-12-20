@@ -1,5 +1,6 @@
 // One sale with everything we hold about it. Built on first visit and cached until the next deploy.
 // Not indexed: 600.000 near-identical pages would read as thin to Google; the place pages carry the search.
+import { placeLinks } from '@/lib/places';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import s from '@/app/home.module.css';
@@ -52,6 +53,7 @@ export default async function SalePage({ params }: P) {
   const x = await load(params);
   if (!x) notFound();
   const meta = loadMeta();
+  const links = placeLinks(x);
   const y = x.d.slice(0, 4);
   const allParts = x.parts.length + x.land.length;
   const history = [...(x.h ?? []), [x.d, x.id, x.p, x.m, allParts] as [string, number, number | null, boolean, number]]
@@ -150,6 +152,8 @@ export default async function SalePage({ params }: P) {
           <p className={s.lead} style={{ marginTop: 10 }}>
             <a href={`/?leto=${y}#zemljevid`}>Vse prodaje leta {y} na zemljevidu</a> ·{' '}
             <a href={`/statistika/${obcinaSlug(x.ob)}`}>Cene in prodaje v občini {x.ob}</a>
+            {links.street ? <> · <a href={links.street.url}>Vse prodaje na ulici {links.street.name}</a></> : null}
+            {links.ko ? <> · <a href={links.ko.url}>Cene v predelu {links.ko.ko}</a></> : null}
           </p>
         </section>
       ) : null}

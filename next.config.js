@@ -21,7 +21,7 @@ const nextConfig = {
   },
   // Sale pages and the popup endpoint read the ETN sales files at request time.
   outputFileTracingIncludes: {
-    '/prodaja/[leto]/[id]': ['./src/data/etn/**/*', './public/data/map/index.json'],
+    '/prodaja/[leto]/[id]': ['./src/data/etn/**/*', './public/data/map/index.json', './src/data/addr/index.json.gz', './src/data/places/**/*'],
     '/api/prodaje': ['./src/data/etn/**/*', './public/data/map/index.json'],
     '/api/naslov': ['./src/data/addr/**/*'],
   },
