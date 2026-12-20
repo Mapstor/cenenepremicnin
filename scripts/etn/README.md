@@ -53,10 +53,16 @@ After `build_etn.py`, run `python3 scripts/etn/build_dots.py`. It writes `public
 (layers homes, land, business: counts per region and municipality, and the dots by month).
 Counts are every recorded sale; a sale with no coordinates is counted but not drawn (common before 2010).
 
+## Neighbourhood pages
+
+Run `python3 scripts/etn/build_places.py` after `build_etn.py`. It writes `src/data/places/ko.json`: the
+cadastral communities with at least 100 market sales of apartments and houses since 2007, in municipalities
+that have at least two of them. The neighbourhood pages (`/statistika/<občina>/predel/<ko>`) and the links
+from sale pages read it.
+
 ## Address search
 
-Then run `python3 scripts/etn/build_addr.py
-python3 scripts/etn/build_places.py   # neighbourhood list (src/data/places/ko.json)`. It writes `src/data/addr/`: `index.json.gz` (one row per
+Then run `python3 scripts/etn/build_addr.py`. It writes `src/data/addr/`: `index.json.gz` (one row per
 street and municipality with recorded sales of buildings) and `s00`–`s31.json.gz` (the sales on each
 street). `/api/naslov` reads them. Land-only sales have no street address at GURS and are left out.
 Streets of the same name in one municipality are merged, and a cut-short name ("Prušnikova") is
